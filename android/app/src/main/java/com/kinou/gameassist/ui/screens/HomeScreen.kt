@@ -100,6 +100,7 @@ fun HomeScreen(
 
     // In-App Updater Download & Install States
     var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var isInstallingUpdate by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var downloadedBytes by remember { mutableLongStateOf(0L) }
     var totalBytes by remember { mutableLongStateOf(0L) }
@@ -755,13 +756,21 @@ fun HomeScreen(
                     } else {
                         Button(
                             onClick = {
-                                coroutineScope.launch {
-                                    val res = AppUpdateManager.installApk(context, downloadedApkFile!!)
-                                    if (res.isFailure) {
-                                        Toast.makeText(context, context.getString(R.string.install_error_toast, res.exceptionOrNull()?.message ?: ""), Toast.LENGTH_SHORT).show()
+                                if (!isInstallingUpdate) {
+                                    isInstallingUpdate = true
+                                    coroutineScope.launch {
+                                        try {
+                                            val res = AppUpdateManager.installApk(context, downloadedApkFile!!)
+                                            if (res.isFailure) {
+                                                Toast.makeText(context, context.getString(R.string.install_error_toast, res.exceptionOrNull()?.message ?: ""), Toast.LENGTH_SHORT).show()
+                                            }
+                                        } finally {
+                                            isInstallingUpdate = false
+                                        }
                                     }
                                 }
                             },
+                            enabled = !isInstallingUpdate,
                             colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null, tint = DarkBackground, modifier = Modifier.size(16.dp))
@@ -772,7 +781,7 @@ fun HomeScreen(
                 } else {
                     Button(
                         onClick = {
-                            if (!isDownloadingUpdate) {
+                            if (!isDownloadingUpdate && !isInstallingUpdate) {
                                 // Set synchronously so a double tap cannot start two downloads.
                                 isDownloadingUpdate = true
                                 downloadJob = coroutineScope.launch {
@@ -791,20 +800,28 @@ fun HomeScreen(
                                         downloadedBytes = dBytes
                                         totalBytes = tBytes
                                     }
-                                    isDownloadingUpdate = false
 
                                     res.onSuccess { apkFile ->
                                         downloadedApkFile = apkFile
                                         if (AppUpdateManager.canInstallPackages(context)) {
-                                            AppUpdateManager.installApk(context, apkFile)
+                                            isInstallingUpdate = true
+                                            isDownloadingUpdate = false
+                                            try {
+                                                AppUpdateManager.installApk(context, apkFile)
+                                            } finally {
+                                                isInstallingUpdate = false
+                                            }
+                                        } else {
+                                            isDownloadingUpdate = false
                                         }
                                     }.onFailure { err ->
+                                        isDownloadingUpdate = false
                                         downloadError = err.localizedMessage ?: err.message ?: "Erreur"
                                     }
                                 }
                             }
                         },
-                        enabled = !isDownloadingUpdate,
+                        enabled = !isDownloadingUpdate && !isInstallingUpdate,
                         colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, tint = DarkBackground, modifier = Modifier.size(16.dp))

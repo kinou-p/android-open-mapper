@@ -220,7 +220,7 @@ object AppUpdateManager {
         var connection: HttpURLConnection? = null
         var inputStream: InputStream? = null
         var outputStream: FileOutputStream? = null
-        var outputFile: File? = null
+        var tempFile: File? = null
         try {
             val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
             val safeFileName = sanitizeApkFileName(targetFileName)
@@ -228,10 +228,12 @@ object AppUpdateManager {
             if (!candidateFile.canonicalPath.startsWith(updateDir.canonicalPath)) {
                 return@withContext Result.failure(SecurityException(context.getString(com.kinou.gameassist.R.string.err_path_traversal, targetFileName)))
             }
-            outputFile = candidateFile
-            if (outputFile.exists()) {
-                outputFile.delete()
+            // Download into a unique temp file so cancelling an older download can never delete a newer APK.
+            val partFile = File(updateDir, "$safeFileName.${System.nanoTime()}.part")
+            if (!partFile.canonicalPath.startsWith(updateDir.canonicalPath)) {
+                return@withContext Result.failure(SecurityException(context.getString(com.kinou.gameassist.R.string.err_path_traversal, targetFileName)))
             }
+            tempFile = partFile
 
             var currentUrl = downloadUrl
             var redirectCount = 0
@@ -288,7 +290,7 @@ object AppUpdateManager {
 
             val totalBytes = connection?.contentLengthLong ?: -1L
             inputStream = connection?.inputStream ?: return@withContext Result.failure(Exception(context.getString(com.kinou.gameassist.R.string.err_stream_unavailable)))
-            outputStream = FileOutputStream(outputFile)
+            outputStream = FileOutputStream(partFile)
 
             val buffer = ByteArray(16 * 1024)
             var downloadedBytes = 0L
@@ -315,26 +317,34 @@ object AppUpdateManager {
 
             // A successful HTTP status does not guarantee a complete body: reject a short read.
             if (totalBytes > 0 && downloadedBytes != totalBytes) {
-                outputFile.delete()
+                partFile.delete()
                 return@withContext Result.failure(Exception(context.getString(com.kinou.gameassist.R.string.err_apk_corrupt)))
             }
 
             // Vérification d'intégrité du fichier téléchargé (si un checksum est fourni par la release)
             if (expectedSha256 != null) {
-                val actual = calculateFileSha256(outputFile)
+                val actual = calculateFileSha256(partFile)
                 if (actual.isBlank() || !actual.equals(expectedSha256, ignoreCase = true)) {
-                    outputFile.delete()
+                    partFile.delete()
                     return@withContext Result.failure(Exception(context.getString(com.kinou.gameassist.R.string.err_apk_integrity)))
                 }
             }
 
-            Result.success(outputFile!!)
+            if (candidateFile.exists()) {
+                candidateFile.delete()
+            }
+            if (!partFile.renameTo(candidateFile)) {
+                partFile.copyTo(candidateFile, overwrite = true)
+                partFile.delete()
+            }
+
+            Result.success(candidateFile)
         } catch (e: CancellationException) {
-            outputFile?.delete()
+            tempFile?.delete()
             throw e
         } catch (e: Exception) {
             // Never leave a truncated APK in the cache: it would look downloaded on the next check.
-            outputFile?.delete()
+            tempFile?.delete()
             e.printStackTrace()
             Result.failure(e)
         } finally {
@@ -372,7 +382,10 @@ object AppUpdateManager {
             val updateDir = File(context.cacheDir, "updates")
             if (updateDir.exists() && updateDir.isDirectory) {
                 updateDir.listFiles()?.forEach { file ->
-                    if (file.isFile && file.name.endsWith(".apk", ignoreCase = true)) {
+                    if (!file.isFile) return@forEach
+                    if (file.name.endsWith(".part", ignoreCase = true)) {
+                        file.delete()
+                    } else if (file.name.endsWith(".apk", ignoreCase = true)) {
                         if (currentTargetFileName == null || file.name != currentTargetFileName) {
                             file.delete()
                         }
