@@ -11,6 +11,9 @@
     <string name="update_check_failed">Impossible de vérifier les mises à jour.</string>
     <string name="update_available_title">Mise à jour %1$s disponible !</string>
     <string name="update_available_desc">Touchez pour télécharger et installer</string>
+    <string name="update_beta_channel">Versions bêta</string>
+    <string name="update_beta_desc">Les préversions peuvent être instables. Désactivé par défaut.</string>
+    <string name="update_beta_badge">BÊTA</string>
     <string name="update_dialog_title">🚀 Mise à jour %1$s disponible</string>
     <string name="update_dialog_notes">Notes de version :</string>
     <string name="update_dialog_downloading">Téléchargement de la mise à jour...</string>
@@ -73,6 +76,9 @@
     <string name="profile_renamed_toast">Profil renommé</string>
     <string name="btn_new_profile">Nouveau profil</string>
     <string name="create_profile_title">Créer un nouveau profil</string>
+    <string name="create_profile_start_with">Commencer avec</string>
+    <string name="create_profile_start_codm">Disposition Call of Duty</string>
+    <string name="create_profile_start_empty">Vide</string>
     <string name="select_game_app_title">Jeu / Application cible</string>
     <string name="select_game_app_desc">Choisissez le jeu installé à lier à ce profil :</string>
     <string name="custom_package_label">Nom de package personnalisé</string>
@@ -89,6 +95,10 @@
     <string name="btn_select">Choisir</string>
     <string name="tab_aim_title">🎯 Visée</string>
     <string name="tab_movement_title">🕹️ Dépl.</string>
+    <string name="left_stick_enabled_title">🕹️ Stick gauche → joystick tactile</string>
+    <string name="left_stick_enabled_desc">Désactivez si le jeu lit déjà lui-même le stick gauche, ou pour un profil curseur seul (L3+R3).</string>
+    <string name="camera_enabled_title">🎥 Stick droit → zone caméra</string>
+    <string name="camera_enabled_desc">Désactivez si le jeu lit déjà lui-même le stick droit, ou pour un profil curseur seul (L3+R3).</string>
     <string name="exclusive_controller_title">🔒 Cacher la manette au jeu</string>
     <string name="exclusive_controller_desc">Pour les jeux qui lisent aussi la manette eux-mêmes (caméra inversée, entrées en double). Pendant le mapping, seul OpenMapper reçoit la manette et le jeu ne voit que les touchers. À laisser désactivé pour les autres jeux. Tant que c’est activé, l’écran de test manette de l’app ne voit pas la manette.</string>
     <string name="tab_buttons_title">🎮 Touches</string>
@@ -229,6 +239,7 @@
     <!-- Overlay & Service -->
     <string name="overlay_camera_zone">🎥 ZONE CAMÉRA 360° (STICK DROIT)</string>
     <string name="overlay_joystick_zone">🕹️ LS (DÉPLACEMENT)</string>
+    <string name="overlay_right_stick_zone">🕹️ RS (VISÉE)</string>
     <string name="overlay_editor_title">Éditeur HUD - %1$s</string>
     <string name="overlay_btn_add">➕ Ajouter</string>
     <string name="overlay_btn_delete">🗑️ Supprimer</string>
@@ -323,6 +334,11 @@
     <string name="profile_edit_title">Éditer le profil</string>
     <string name="btn_edit_profile">Éditer</string>
     <string name="profile_actions">Plus d\'actions</string>
+    <string name="profile_favorite">Ajouter aux favoris</string>
+    <string name="profile_unfavorite">Retirer des favoris</string>
+    <string name="profile_set_default">Définir par défaut</string>
+    <string name="profile_unset_default">Ne plus utiliser par défaut</string>
+    <string name="profile_default_badge">Profil par défaut</string>
     <!-- Home secondary actions -->
     <string name="home_check_update">Mises à jour</string>
     <string name="home_report_bug">Signaler un bug</string>

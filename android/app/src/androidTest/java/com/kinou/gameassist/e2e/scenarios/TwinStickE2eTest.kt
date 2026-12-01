@@ -57,11 +57,22 @@ class TwinStickE2eTest : GameE2eTest<FpsGameActivity, FpsGameView>(FpsGameActivi
     }
 
     @Test
-    fun centeringTheRightStickLiftsItsFinger() {
-        val rig = startEngine(twinStickProfile())
+    fun aSwitchedOffCameraLeavesTheAimAssistAlone() {
+        val profile = twinStickProfile().also { it.camera.enabled = false; it.joystick.raaKeepAlive = true }
+        val rig = startEngine(profile)
 
         rig.rightStick(1f, 0f)
-        waitFor("the right stick finger down") { game.snapshotState().pointersDown == 1 }
+
+        assertStays("no finger at all") { game.snapshotState().pointersDown == 0 && game.snapshotState().moveX == 0f }
+    }
+
+    @Test
+    fun centeringTheRightStickLiftsItsFinger() {
+        // no aim-assist keep-alive: its finger on the left stick would hide the camera finger's state
+        val rig = startEngine(twinStickProfile().also { it.joystick.raaKeepAlive = false })
+
+        rig.rightStick(1f, 0f)
+        waitFor("the right stick finger down") { game.snapshotState().cameraTouches == 1 && game.snapshotState().pointersDown == 1 }
         rig.rightStick(0f, 0f)
 
         waitFor("the finger lifted") { game.snapshotState().pointersDown == 0 }

@@ -1,5 +1,6 @@
 package com.kinou.gameassist.data.repository
 
+import com.kinou.gameassist.engine.DeadzoneLimits
 import android.content.Context
 import androidx.core.util.AtomicFile
 import com.kinou.gameassist.data.model.*
@@ -15,6 +16,9 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+
+/** What a new profile starts with (#38). */
+enum class StarterLayout { CODM, EMPTY }
 
 class ProfileRepository internal constructor(context: Context) {
     private val context: Context = context.applicationContext
@@ -66,7 +70,7 @@ class ProfileRepository internal constructor(context: Context) {
             if (!joy.centerX.isFinite()) joy.centerX = 0.18f else joy.centerX = joy.centerX.coerceIn(-0.5f, 1.5f)
             if (!joy.centerY.isFinite()) joy.centerY = 0.72f else joy.centerY = joy.centerY.coerceIn(-0.5f, 1.5f)
             if (!joy.radius.isFinite() || joy.radius <= 0f) joy.radius = 0.13f else joy.radius = joy.radius.coerceIn(0.01f, 1.0f)
-            if (!joy.deadzone.isFinite() || joy.deadzone < 0f) joy.deadzone = 0.10f else joy.deadzone = joy.deadzone.coerceIn(0.0f, 0.5f)
+            if (!joy.deadzone.isFinite() || joy.deadzone < 0f) joy.deadzone = 0.10f else joy.deadzone = joy.deadzone.coerceIn(0.0f, DeadzoneLimits.MAX)
             if (!joy.outerDeadzone.isFinite() || joy.outerDeadzone <= 0f) joy.outerDeadzone = 0.95f else joy.outerDeadzone = joy.outerDeadzone.coerceIn(0.5f, 1.0f)
             if (!joy.sprintThreshold.isFinite()) joy.sprintThreshold = 0.82f else joy.sprintThreshold = joy.sprintThreshold.coerceIn(0.2f, 1.0f)
 
@@ -78,7 +82,7 @@ class ProfileRepository internal constructor(context: Context) {
             if (!cam.rectY2.isFinite()) cam.rectY2 = 0.92f else cam.rectY2 = cam.rectY2.coerceIn(-0.5f, 1.5f)
             if (!cam.sensitivityX.isFinite() || cam.sensitivityX <= 0f) cam.sensitivityX = 1.45f else cam.sensitivityX = cam.sensitivityX.coerceIn(0.05f, 10.0f)
             if (!cam.sensitivityY.isFinite() || cam.sensitivityY <= 0f) cam.sensitivityY = 1.15f else cam.sensitivityY = cam.sensitivityY.coerceIn(0.05f, 10.0f)
-            if (!cam.deadzone.isFinite() || cam.deadzone < 0f) cam.deadzone = 0.08f else cam.deadzone = cam.deadzone.coerceIn(0.0f, 0.5f)
+            if (!cam.deadzone.isFinite() || cam.deadzone < 0f) cam.deadzone = 0.08f else cam.deadzone = cam.deadzone.coerceIn(0.0f, DeadzoneLimits.MAX)
             if (!cam.smoothing.isFinite()) cam.smoothing = 0.22f else cam.smoothing = cam.smoothing.coerceIn(0.0f, 1.0f)
             if (!cam.acceleration.isFinite()) cam.acceleration = 1.25f else cam.acceleration = cam.acceleration.coerceIn(0.5f, 5.0f)
             if (!cam.flickBoost.isFinite()) cam.flickBoost = 2.0f else cam.flickBoost = cam.flickBoost.coerceIn(1.0f, 5.0f)
@@ -270,6 +274,18 @@ class ProfileRepository internal constructor(context: Context) {
         }
     }
 
+    /** Flips the star on the saved profile in one step, so quick taps and other saves are not overwritten. */
+    fun toggleFavorite(id: String): GameProfile? {
+        synchronized(fileLock) {
+            val updated = getProfile(id)?.apply { favorite = !favorite } ?: return null
+            return if (saveProfileInternal(updated)) updated else null
+        }
+    }
+
+    suspend fun toggleFavoriteAsync(id: String): GameProfile? = withContext(Dispatchers.IO) {
+        toggleFavorite(id)
+    }
+
     fun deleteProfile(id: String): Boolean {
         if (!SAFE_ID_REGEX.matches(id)) return false
         synchronized(fileLock) {
@@ -350,6 +366,7 @@ class ProfileRepository internal constructor(context: Context) {
             id = newId,
             name = localizedCopySuffix(profile.name),
             customScreenshotPath = newScreenshotPath,
+            favorite = false, // a copy is a new profile, not starred yet
             buttons = profile.buttons.map { it.copy(id = "btn_${UUID.randomUUID().toString().take(8)}") }.toMutableList()
         )
         saveProfile(copy)
@@ -491,11 +508,12 @@ class ProfileRepository internal constructor(context: Context) {
         return p
     }
 
-    suspend fun createCustomProfileAsync(name: String, targetPackage: String): GameProfile = withContext(Dispatchers.IO) {
-        createCustomProfile(name, targetPackage)
+    suspend fun createCustomProfileAsync(name: String, targetPackage: String, layout: StarterLayout = StarterLayout.CODM): GameProfile = withContext(Dispatchers.IO) {
+        createCustomProfile(name, targetPackage, layout)
     }
 
-    fun createCustomProfile(name: String, targetPackage: String): GameProfile {
+    /** A new profile from the Call of Duty layout, or with no buttons (#38). */
+    fun createCustomProfile(name: String, targetPackage: String, layout: StarterLayout = StarterLayout.CODM): GameProfile {
         val base = createDefaultCodmProfile()
         val newId = "profile_${UUID.randomUUID().toString().take(8)}"
         val newProf = base.deepCopy().copy(
@@ -504,7 +522,8 @@ class ProfileRepository internal constructor(context: Context) {
             packageName = if (targetPackage.isNotBlank()) targetPackage.trim() else "com.game.app",
             description = localizedDefaultProfileName(),
             customScreenshotPath = null,
-            buttons = base.buttons.map { it.copy(id = "btn_${UUID.randomUUID().toString().take(8)}") }.toMutableList()
+            buttons = if (layout == StarterLayout.EMPTY) mutableListOf()
+                      else base.buttons.map { it.copy(id = "btn_${UUID.randomUUID().toString().take(8)}") }.toMutableList()
         )
         saveProfile(newProf)
         return newProf

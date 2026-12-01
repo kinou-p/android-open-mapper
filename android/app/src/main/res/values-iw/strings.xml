@@ -10,6 +10,9 @@
     <string name="update_check_failed">הבדיקה אחר עדכונים נכשלה.</string>
     <string name="update_available_title">עדכון %1$s זמין!</string>
     <string name="update_available_desc">הקש כדי להוריד ולהתקין</string>
+    <string name="update_beta_channel">עדכוני בטא</string>
+    <string name="update_beta_desc">גרסאות בטא עשויות להיות לא יציבות. כבוי כברירת מחדל.</string>
+    <string name="update_beta_badge">בטא</string>
     <string name="update_dialog_title">🚀 עדכון %1$s זמין</string>
     <string name="update_dialog_notes">פרטי העדכון:</string>
     <string name="update_dialog_downloading">מוריד עדכון...</string>
@@ -67,6 +70,9 @@
     <string name="profile_renamed_toast">שם הפרופיל שונה</string>
     <string name="btn_new_profile">פרופיל חדש</string>
     <string name="create_profile_title">צור פרופיל חדש</string>
+    <string name="create_profile_start_with">להתחיל עם</string>
+    <string name="create_profile_start_codm">פריסת Call of Duty</string>
+    <string name="create_profile_start_empty">ריק</string>
     <string name="select_game_app_title">משחק/אפליקציה ליעד</string>
     <string name="select_game_app_desc">בחר את המשחק המותקן לקישור לפרופיל זה:</string>
     <string name="custom_package_label">שם חבילה מותאם אישית</string>
@@ -83,6 +89,10 @@
     <string name="btn_select">בחר</string>
     <string name="tab_aim_title">🎯 כיוון (Aim)</string>
     <string name="tab_movement_title">🕹️ תנועה</string>
+    <string name="left_stick_enabled_title">🕹️ סטיק שמאלי ← ג׳ויסטיק מגע</string>
+    <string name="left_stick_enabled_desc">כבו אם המשחק כבר קורא את הסטיק השמאלי בעצמו, או לפרופיל של סמן בלבד (L3+R3).</string>
+    <string name="camera_enabled_title">🎥 סטיק ימני ← אזור מצלמה</string>
+    <string name="camera_enabled_desc">כבו אם המשחק כבר קורא את הסטיק הימני בעצמו, או לפרופיל של סמן בלבד (L3+R3).</string>
     <string name="exclusive_controller_title">🔒 הסתר את הבקר מהמשחק</string>
     <string name="exclusive_controller_desc">למשחקים שקוראים גם בעצמם את הבקר (מצלמה הפוכה, קלט כפול). בזמן המיפוי רק OpenMapper מקבל את הבקר והמשחק רואה רק נגיעות. השאירו כבוי למשחקים אחרים. כשהאפשרות פעילה, מסך בדיקת הבקר של האפליקציה לא רואה את הבקר.</string>
     <string name="tab_buttons_title">🎮 מקשים</string>
@@ -216,6 +226,7 @@
     <string name="error_and_reach">שגיאה: %1$.1f%% (טווח: %2$.0f%%)</string>
     <string name="overlay_camera_zone">🎥 אזור מצלמה 360° (ג\'ויסטיק ימני)</string>
     <string name="overlay_joystick_zone">🕹️ LS (תנועה)</string>
+    <string name="overlay_right_stick_zone">🕹️ RS (כיוון)</string>
     <string name="overlay_editor_title">עורך HUD - %1$s</string>
     <string name="overlay_btn_add">➕ הוסף</string>
     <string name="overlay_btn_delete">🗑️ מחק</string>
@@ -318,6 +329,11 @@
     <string name="profile_edit_title">עריכת פרופיל</string>
     <string name="btn_edit_profile">עריכה</string>
     <string name="profile_actions">פעולות נוספות</string>
+    <string name="profile_favorite">הוספה למועדפים</string>
+    <string name="profile_unfavorite">הסרה מהמועדפים</string>
+    <string name="profile_set_default">הגדרה כברירת מחדל</string>
+    <string name="profile_unset_default">ביטול ברירת מחדל</string>
+    <string name="profile_default_badge">פרופיל ברירת מחדל</string>
     <string name="home_check_update">עדכונים</string>
     <string name="home_report_bug">דיווח על תקלה</string>
     <string name="community_author_prefix">מאת %1$s</string>

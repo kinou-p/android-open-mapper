@@ -357,7 +357,7 @@ The input engine solves Android's fundamental problem: **background applications
 #### 8. `GyroSource.kt` (#22)
 - **Controller sensor, not the phone's**: `InputDevice.sensorManager` + `Sensor.TYPE_GYROSCOPE`, Android 12+; `ensureStarted()` retries every 2 s and reattaches to the current controller.
 - **Frame-rate integration**: accumulates yaw/pitch between two frames (`consumeDelta`) so no sample is lost; `denoise()` removes drift below 0.02 rad/s and `smooth()` applies a low-pass filter capped at 0.95.
-- **Scope**: swipe camera only (`CameraConfig.gyroApplies = gyroEnabled && mode == SWIPE`). In joystick mode the right stick owns the camera contact: the editor hides the gyro block and the engine does not read the sensor.
+- **Scope**: swipe camera only (`CameraConfig.gyroApplies = enabled && gyroEnabled && mode == SWIPE`). In joystick mode the right stick owns the camera contact: the editor hides the gyro block and the engine does not read the sensor.
 
 ---
 
@@ -557,6 +557,10 @@ OpenMapper directly intercepts Linux binary streams from kernel drivers (`/dev/i
 | `GENERIC_BLUETOOTH` | 8BitDo, Ipega, Razer Kishi BT | `UNSIGNED_16BIT` | $0 \dots 65535$ | $32768$ | Automatic detection or unsigned 16-bit |
 
 ### 3. Analog Trigger Thresholds (LT / RT)
+
+**With the range from `getevent -p`** (the normal case, every layout, including Xbox One / Series on USB with $0 \dots 1023$): pressed past 20% of the travel, counted from the minimum, or from zero on a signed axis that may rest at its middle.
+
+**Without a range** (only `/proc/bus/input/devices` was readable), the threshold is guessed per layout:
 
 | Controller Layout | Linux Axis Read | Raw Range | Pressed Threshold (`isDown`) |
 | :--- | :--- | :--- | :--- |

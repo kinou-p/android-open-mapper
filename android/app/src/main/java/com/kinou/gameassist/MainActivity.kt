@@ -31,9 +31,9 @@ import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.repository.ProfileRepository
 import com.kinou.gameassist.injector.ShizukuManager
 import com.kinou.gameassist.service.OverlayService
-import com.kinou.gameassist.util.pickSelectedProfile
 import com.kinou.gameassist.util.profileAfterDelete
 import com.kinou.gameassist.util.shouldPushLiveProfileUpdate
+import com.kinou.gameassist.ui.ProfileSelection
 import com.kinou.gameassist.ui.screens.BugReportScreen
 import com.kinou.gameassist.ui.screens.CommunityScreen
 import com.kinou.gameassist.ui.screens.GamepadTestScreen
@@ -183,8 +183,27 @@ class MainActivity : AppCompatActivity() {
                 LaunchedEffect(currentScreen) { editorOwnsGamepad = GamepadHandoff.editorOwnsGamepad(currentScreen) }
                 DisposableEffect(Unit) { onDispose { editorOwnsGamepad = false } }
 
+                // The selected profile is remembered across app restarts (#38), while a running overlay always wins (#51)
+                val selectionPrefs = remember { getSharedPreferences(ProfileSelection.PREFS, MODE_PRIVATE) }
+                var defaultProfileId by remember { mutableStateOf(selectionPrefs.getString(ProfileSelection.KEY_DEFAULT_PROFILE, null)) }
+                val setDefaultProfile: (String?) -> Unit = { id ->
+                    defaultProfileId = id
+                    selectionPrefs.edit().putString(ProfileSelection.KEY_DEFAULT_PROFILE, id).apply()
+                }
                 LaunchedEffect(profiles, runningProfileId) {
-                    selectedProfile = pickSelectedProfile(profiles, selectedProfile?.id, runningProfileId)
+                    selectedProfile = ProfileSelection.pick(
+                        profiles = profiles,
+                        currentId = selectedProfile?.id,
+                        lastId = selectionPrefs.getString(ProfileSelection.KEY_LAST_PROFILE, null),
+                        defaultId = defaultProfileId,
+                        overlayRunning = isServiceRunning,
+                        runningId = runningProfileId
+                    )
+                }
+                LaunchedEffect(selectedProfile?.id) {
+                    selectedProfile?.id?.takeIf { ProfileSelection.remembersAsLast(it, defaultProfileId) }?.let {
+                        selectionPrefs.edit().putString(ProfileSelection.KEY_LAST_PROFILE, it).apply()
+                    }
                 }
 
                 BackHandler(enabled = currentScreen != Screen.HOME) {
@@ -319,8 +338,19 @@ class MainActivity : AppCompatActivity() {
                             )
 
                             Screen.PROFILES -> ProfileEditorScreen(
-                                profiles = profiles,
+                                profiles = ProfileSelection.ordered(profiles, defaultProfileId),
                                 currentProfile = selectedProfile,
+                                defaultProfileId = defaultProfileId,
+                                onToggleFavorite = { prof ->
+                                    lifecycleScope.launch {
+                                        val updated = repository.toggleFavoriteAsync(prof.id) ?: return@launch
+                                        // The overlay saves its own copy later: it must not bring the old star back
+                                        if (shouldPushLiveProfileUpdate(updated.id, selectedProfile?.id)) {
+                                            OverlayService.updateLiveProfile(updated)
+                                        }
+                                    }
+                                },
+                                onSetDefault = setDefaultProfile,
                                 onActivate = {
                                     selectedProfile = it
                                     OverlayService.updateLiveProfile(it)
@@ -335,10 +365,12 @@ class MainActivity : AppCompatActivity() {
                                 },
                                 onDeleteProfile = { id ->
                                     lifecycleScope.launch {
-                                        repository.deleteProfileAsync(id)
-                                        OverlayService.forgetDeletedProfile(this@MainActivity, id)
-                                        profileAfterDelete(repository.getAllProfilesAsync(), id, OverlayService.activeProfileIdFlow.value)
-                                            ?.let { OverlayService.updateLiveProfile(it) }
+                                        if (repository.deleteProfileAsync(id)) {
+                                            if (id == defaultProfileId) setDefaultProfile(null)
+                                            OverlayService.forgetDeletedProfile(this@MainActivity, id)
+                                            profileAfterDelete(repository.getAllProfilesAsync(), id, OverlayService.activeProfileIdFlow.value)
+                                                ?.let { OverlayService.updateLiveProfile(it) }
+                                        }
                                     }
                                 },
                                 onDuplicateProfile = { prof ->
@@ -348,9 +380,9 @@ class MainActivity : AppCompatActivity() {
                                         OverlayService.updateLiveProfile(copy)
                                     }
                                 },
-                                onCreateProfile = { name, pkg ->
+                                onCreateProfile = { name, pkg, layout ->
                                     lifecycleScope.launch {
-                                        val created = repository.createCustomProfileAsync(name, pkg)
+                                        val created = repository.createCustomProfileAsync(name, pkg, layout)
                                         selectedProfile = created
                                         OverlayService.updateLiveProfile(created)
                                     }

@@ -11,6 +11,9 @@
     <string name="update_check_failed">Failed to check for updates.</string>
     <string name="update_available_title">Update %1$s available!</string>
     <string name="update_available_desc">Tap to download and install</string>
+    <string name="update_beta_channel">Beta updates</string>
+    <string name="update_beta_desc">Prerelease builds may be unstable. Off by default.</string>
+    <string name="update_beta_badge">BETA</string>
     <string name="update_dialog_title">🚀 Update %1$s Available</string>
     <string name="update_dialog_notes">Release notes:</string>
     <string name="update_dialog_downloading">Downloading update...</string>
@@ -73,6 +76,9 @@
     <string name="profile_renamed_toast">Profile renamed</string>
     <string name="btn_new_profile">New Profile</string>
     <string name="create_profile_title">Create New Profile</string>
+    <string name="create_profile_start_with">Start with</string>
+    <string name="create_profile_start_codm">Call of Duty layout</string>
+    <string name="create_profile_start_empty">Empty</string>
     <string name="select_game_app_title">Target Game / App</string>
     <string name="select_game_app_desc">Choose the installed game to link with this profile:</string>
     <string name="custom_package_label">Custom Package Name</string>
@@ -89,6 +95,10 @@
     <string name="btn_select">Select</string>
     <string name="tab_aim_title">🎯 Aim</string>
     <string name="tab_movement_title">🕹️ Move</string>
+    <string name="left_stick_enabled_title">🕹️ Left stick → touch joystick</string>
+    <string name="left_stick_enabled_desc">Turn off if the game already reads the left stick itself, or for a cursor-only profile (L3+R3).</string>
+    <string name="camera_enabled_title">🎥 Right stick → camera zone</string>
+    <string name="camera_enabled_desc">Turn off if the game already reads the right stick itself, or for a cursor-only profile (L3+R3).</string>
     <string name="exclusive_controller_title">🔒 Hide controller from the game</string>
     <string name="exclusive_controller_desc">For games that also read the controller themselves (inverted camera, double inputs). While mapping, only OpenMapper receives the controller and the game only sees touches. Leave off for other games. While on, the app\'s own gamepad test screen can\'t see the controller.</string>
     <string name="tab_buttons_title">🎮 Keys</string>
@@ -229,6 +239,7 @@
     <!-- Overlay & Service -->
     <string name="overlay_camera_zone">🎥 360° CAMERA ZONE (RIGHT STICK)</string>
     <string name="overlay_joystick_zone">🕹️ LS (MOVEMENT)</string>
+    <string name="overlay_right_stick_zone">🕹️ RS (AIM)</string>
     <string name="overlay_editor_title">HUD Editor - %1$s</string>
     <string name="overlay_btn_add">➕ Add</string>
     <string name="overlay_btn_delete">🗑️ Delete</string>
@@ -340,6 +351,11 @@
     <string name="profile_edit_title">Edit profile</string>
     <string name="btn_edit_profile">Edit</string>
     <string name="profile_actions">More actions</string>
+    <string name="profile_favorite">Add to favorites</string>
+    <string name="profile_unfavorite">Remove from favorites</string>
+    <string name="profile_set_default">Set as default</string>
+    <string name="profile_unset_default">Remove as default</string>
+    <string name="profile_default_badge">Default profile</string>
     <!-- Home secondary actions -->
     <string name="home_check_update">Updates</string>
     <string name="home_report_bug">Report a bug</string>

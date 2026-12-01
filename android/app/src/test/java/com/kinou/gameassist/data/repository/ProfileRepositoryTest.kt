@@ -11,6 +11,7 @@ import com.kinou.gameassist.data.model.GameProfile
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -274,6 +275,65 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun favoriteIsSavedAndOlderProfilesLoadAsNotFavorite() {
+        val starred = json.decodeFromString<GameProfile>(json.encodeToString(GameProfile(id = "fav", name = "Fav", favorite = true)))
+        assertTrue(starred.favorite)
+
+        val older = json.decodeFromString<GameProfile>("""{"id":"old","name":"Old"}""")
+        assertFalse(older.favorite)
+    }
+
+    @Test
+    fun aDuplicatedFavoriteIsNotAFavorite() {
+        val repo = ProfileRepository(TestContext(tempFolder.newFolder("duplicate_favorite")))
+        val original = GameProfile(id = "starred", name = "Starred", favorite = true)
+        repo.saveProfile(original)
+
+        val copy = repo.duplicateProfile(original)
+
+        assertFalse(copy.favorite)
+        assertTrue(original.favorite)
+    }
+
+    private val isWindows = System.getProperty("os.name").orEmpty().startsWith("Windows")
+
+    @Test
+    fun aStarIsAppliedToTheLatestSavedProfile() {
+        assumeFalse("AtomicFile cannot replace a file on Windows", isWindows)
+        val dir = tempFolder.newFolder("toggle_favorite")
+        val repo = ProfileRepository(TestContext(dir))
+        val card = GameProfile(id = "starred", name = "Before")
+        repo.saveProfile(card)
+        repo.saveProfile(card.copy(name = "Edited after the card was drawn"))
+
+        val updated = repo.toggleFavorite("starred")
+
+        assertTrue(updated!!.favorite)
+        val reopened = ProfileRepository(TestContext(dir)).getProfile("starred")!!
+        assertTrue(reopened.favorite)
+        assertEquals("the newer edit is kept", "Edited after the card was drawn", reopened.name)
+    }
+
+    @Test
+    fun twoQuickStarTapsCancelEachOther() {
+        assumeFalse("AtomicFile cannot replace a file on Windows", isWindows)
+        val repo = ProfileRepository(TestContext(tempFolder.newFolder("toggle_twice")))
+        repo.saveProfile(GameProfile(id = "starred", name = "Star"))
+
+        repo.toggleFavorite("starred")
+        repo.toggleFavorite("starred")
+
+        assertFalse(repo.getProfile("starred")!!.favorite)
+    }
+
+    @Test
+    fun aStarOnAMissingProfileDoesNothing() {
+        val repo = ProfileRepository(TestContext(tempFolder.newFolder("toggle_missing")))
+
+        assertNull(repo.toggleFavorite("gone"))
+    }
+
+    @Test
     fun saveProfileReturnsFalseWhenTheWriteFails() {
         val baseDir = tempFolder.newFolder("save_failure")
         // Make <filesDir>/profiles a regular file so the profile file cannot be written.
@@ -295,5 +355,28 @@ class ProfileRepositoryTest {
         val imported = repo.importProfileFromJson(json)
 
         assertNull(imported)
+    }
+
+    @Test
+    fun aNewProfileCanStartEmpty() {
+        val dir = tempFolder.newFolder("empty_profile")
+        val repo = ProfileRepository(TestContext(dir))
+
+        val created = repo.createCustomProfile("My game", "com.my.game", StarterLayout.EMPTY)
+
+        assertTrue("no buttons", created.buttons.isEmpty())
+        assertEquals("My game", created.name)
+        assertEquals("com.my.game", created.packageName)
+        val reopened = ProfileRepository(TestContext(dir))
+        assertTrue("saved to disk", reopened.getProfile(created.id)?.buttons?.isEmpty() == true)
+    }
+
+    @Test
+    fun aNewProfileStillStartsFromTheCodmLayoutByDefault() {
+        val repo = ProfileRepository(TestContext(tempFolder.newFolder("codm_profile")))
+
+        val created = repo.createCustomProfile("My game", "com.my.game")
+
+        assertEquals(repo.createDefaultCodmProfile().buttons.size, created.buttons.size)
     }
 }
