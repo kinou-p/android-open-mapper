@@ -31,6 +31,7 @@ import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.repository.ProfileRepository
 import com.kinou.gameassist.injector.ShizukuManager
 import com.kinou.gameassist.service.OverlayService
+import com.kinou.gameassist.util.profileAfterDelete
 import com.kinou.gameassist.util.shouldPushLiveProfileUpdate
 import com.kinou.gameassist.ui.ProfileSelection
 import com.kinou.gameassist.ui.screens.BugReportScreen
@@ -177,20 +178,26 @@ class MainActivity : AppCompatActivity() {
                 var editTargetProfile by remember { mutableStateOf<GameProfile?>(null) }
                 var visualEditorOrigin by remember { mutableStateOf(Screen.PROFILES) }
                 val isServiceRunning by OverlayService.isServiceRunningFlow.collectAsState()
+                val runningProfileId by OverlayService.activeProfileIdFlow.collectAsState()
 
                 LaunchedEffect(currentScreen) { editorOwnsGamepad = GamepadHandoff.editorOwnsGamepad(currentScreen) }
                 DisposableEffect(Unit) { onDispose { editorOwnsGamepad = false } }
 
-                // The selected profile is remembered across app restarts (#38)
+                // The selected profile is remembered across app restarts (#38), while a running overlay always wins (#51)
                 val selectionPrefs = remember { getSharedPreferences(ProfileSelection.PREFS, MODE_PRIVATE) }
                 var defaultProfileId by remember { mutableStateOf(selectionPrefs.getString(ProfileSelection.KEY_DEFAULT_PROFILE, null)) }
                 val setDefaultProfile: (String?) -> Unit = { id ->
                     defaultProfileId = id
                     selectionPrefs.edit().putString(ProfileSelection.KEY_DEFAULT_PROFILE, id).apply()
                 }
-                LaunchedEffect(profiles) {
+                LaunchedEffect(profiles, runningProfileId) {
                     selectedProfile = ProfileSelection.pick(
-                        profiles, selectedProfile?.id, selectionPrefs.getString(ProfileSelection.KEY_LAST_PROFILE, null), defaultProfileId, isServiceRunning
+                        profiles = profiles,
+                        currentId = selectedProfile?.id,
+                        lastId = selectionPrefs.getString(ProfileSelection.KEY_LAST_PROFILE, null),
+                        defaultId = defaultProfileId,
+                        overlayRunning = isServiceRunning,
+                        runningId = runningProfileId
                     )
                 }
                 LaunchedEffect(selectedProfile?.id) {
@@ -358,7 +365,12 @@ class MainActivity : AppCompatActivity() {
                                 },
                                 onDeleteProfile = { id ->
                                     lifecycleScope.launch {
-                                        if (repository.deleteProfileAsync(id) && id == defaultProfileId) setDefaultProfile(null)
+                                        if (repository.deleteProfileAsync(id)) {
+                                            if (id == defaultProfileId) setDefaultProfile(null)
+                                            OverlayService.forgetDeletedProfile(this@MainActivity, id)
+                                            profileAfterDelete(repository.getAllProfilesAsync(), id, OverlayService.activeProfileIdFlow.value)
+                                                ?.let { OverlayService.updateLiveProfile(it) }
+                                        }
                                     }
                                 },
                                 onDuplicateProfile = { prof ->

@@ -12,8 +12,16 @@ internal object ProfileSelection {
     const val KEY_DEFAULT_PROFILE = "default_profile_id"
 
     /** While the overlay runs it keeps its profile: the default only decides what the app opens on otherwise. */
-    fun pick(profiles: List<GameProfile>, currentId: String?, lastId: String?, defaultId: String? = null, overlayRunning: Boolean = false): GameProfile? =
-        profiles.firstOrNull { it.id == currentId }
+    fun pick(
+        profiles: List<GameProfile>,
+        currentId: String?,
+        lastId: String?,
+        defaultId: String? = null,
+        overlayRunning: Boolean = false,
+        runningId: String? = null
+    ): GameProfile? =
+        profiles.firstOrNull { it.id == runningId }
+            ?: profiles.firstOrNull { it.id == currentId }
             ?: profiles.firstOrNull { it.id == defaultId }?.takeUnless { overlayRunning }
             ?: profiles.firstOrNull { it.id == lastId }
             ?: profiles.firstOrNull()

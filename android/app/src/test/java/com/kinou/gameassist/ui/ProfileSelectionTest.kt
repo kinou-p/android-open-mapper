@@ -90,4 +90,19 @@ class ProfileSelectionTest {
     fun withoutFavoritesOrADefaultTheOrderIsUnchanged() {
         assertEquals(all, ProfileSelection.ordered(all, defaultId = null))
     }
+
+    @Test
+    fun theRunningOverlayProfileWinsOverCurrentDefaultAndLast() {
+        assertEquals(
+            c,
+            ProfileSelection.pick(
+                all,
+                currentId = "a",
+                lastId = "b",
+                defaultId = "a",
+                overlayRunning = true,
+                runningId = "c"
+            )
+        )
+    }
 }
