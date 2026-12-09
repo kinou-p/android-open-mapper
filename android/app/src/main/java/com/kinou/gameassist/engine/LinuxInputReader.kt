@@ -898,7 +898,7 @@ class LinuxInputReader(
             AxisTarget.LEFT_X -> engine.lx = BinaryInputParser.normalizeStick(rawValue, nodeInfo.stickRange)
             AxisTarget.LEFT_Y -> engine.ly = BinaryInputParser.normalizeStick(rawValue, nodeInfo.stickRange)
             AxisTarget.RIGHT_X -> engine.rx = BinaryInputParser.normalizeStick(rawValue, nodeInfo.stickRange)
-            AxisTarget.RIGHT_Y -> engine.ry = BinaryInputParser.normalizeStick(rawValue, nodeInfo.stickRange)
+            AxisTarget.RIGHT_Y -> engine.ry = -BinaryInputParser.normalizeStick(rawValue, nodeInfo.stickRange)
             AxisTarget.TRIGGER_L2 -> handleTriggerL2(isTriggerDown(rawValue, nodeInfo.layoutType, nodeInfo.absRanges[code]))
             AxisTarget.TRIGGER_R2 -> handleTriggerR2(isTriggerDown(rawValue, nodeInfo.layoutType, nodeInfo.absRanges[code]))
             AxisTarget.HAT_X -> handleHatX(rawValue)
