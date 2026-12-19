@@ -264,4 +264,20 @@ class HudEditorE2eTest {
 
         waitFor("the Aim role to be applied") { view.selectedButton?.role == ButtonRole.AIM_JOYSTICK }
     }
+
+    @Test
+    fun aSwipeRoleSwitchesTheButtonToTap() {
+        val view = editor()!!
+        tap(view, view.width * 0.5f, view.height * 0.5f)
+        waitFor("the button to be selected") { view.selectedButton != null }
+        waitFor("the Role button to be drawn") { !view.btnRoleRect.isEmpty }
+
+        tap(view, view.btnRoleRect.centerX(), view.btnRoleRect.centerY())
+        waitFor("the role menu to open") { view.menuRowRects.size == ButtonRole.entries.size }
+        val swipe = view.menuRowRects[ButtonRole.entries.indexOf(ButtonRole.SWIPE_LEFT)]
+        tap(view, swipe.centerX(), swipe.centerY())
+
+        waitFor("the swipe role to be applied") { view.selectedButton?.role == ButtonRole.SWIPE_LEFT }
+        assertEquals(ButtonMode.TAP, view.selectedButton?.mode)
+    }
 }

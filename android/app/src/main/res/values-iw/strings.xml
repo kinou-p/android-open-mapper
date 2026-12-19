@@ -376,6 +376,10 @@
     <string name="overlay_role_strafe_badge">⚡ תנועה</string>
     <string name="overlay_role_profile_badge">🎮 פרופיל</string>
     <string name="overlay_role_aim_badge">🕹️ כיוון</string>
+    <string name="overlay_role_swipe_up_badge">⬆️ החלקה</string>
+    <string name="overlay_role_swipe_down_badge">⬇️ החלקה</string>
+    <string name="overlay_role_swipe_left_badge">⬅️ החלקה</string>
+    <string name="overlay_role_swipe_right_badge">➡️ החלקה</string>
     <string name="overlay_mode_rapid_badge">מהיר ⚡</string>
     <string name="overlay_mode_hold_badge">החזק</string>
     <string name="overlay_mode_tap_badge">הקשה</string>
@@ -389,6 +393,10 @@
     <string name="overlay_role_strafe_label">⚡ תנועה לצדדים</string>
     <string name="overlay_role_profile_label">🎮 פרופיל</string>
     <string name="overlay_role_aim_label">🕹️ כיוון</string>
+    <string name="overlay_role_swipe_up_label">⬆️ החלקה למעלה</string>
+    <string name="overlay_role_swipe_down_label">⬇️ החלקה למטה</string>
+    <string name="overlay_role_swipe_left_label">⬅️ החלקה שמאלה</string>
+    <string name="overlay_role_swipe_right_label">➡️ החלקה ימינה</string>
     <string name="overlay_assign">🎮 הקצאה</string>
     <string name="overlay_assign_learning">⏳ לחץ על מקש...</string>
     <string name="overlay_joystick_ls">🕹️ ג\'ויסטיק שמאלי (LS)</string>

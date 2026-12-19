@@ -404,6 +404,10 @@
     <string name="overlay_role_strafe_badge">⚡ STRAFE</string>
     <string name="overlay_role_profile_badge">🎮 PERFIL</string>
     <string name="overlay_role_aim_badge">🕹️ APUNTAR</string>
+    <string name="overlay_role_swipe_up_badge">⬆️ DESLIZAR</string>
+    <string name="overlay_role_swipe_down_badge">⬇️ DESLIZAR</string>
+    <string name="overlay_role_swipe_left_badge">⬅️ DESLIZAR</string>
+    <string name="overlay_role_swipe_right_badge">➡️ DESLIZAR</string>
     <string name="overlay_mode_rapid_badge">RAPID ⚡</string>
     <string name="overlay_mode_hold_badge">MANT</string>
     <string name="overlay_mode_tap_badge">TOQUE</string>
@@ -417,6 +421,10 @@
     <string name="overlay_role_strafe_label">⚡ Strafe</string>
     <string name="overlay_role_profile_label">🎮 Perfil</string>
     <string name="overlay_role_aim_label">🕹️ Apuntar</string>
+    <string name="overlay_role_swipe_up_label">⬆️ Deslizar arriba</string>
+    <string name="overlay_role_swipe_down_label">⬇️ Deslizar abajo</string>
+    <string name="overlay_role_swipe_left_label">⬅️ Deslizar izquierda</string>
+    <string name="overlay_role_swipe_right_label">➡️ Deslizar derecha</string>
     <string name="overlay_assign">🎮 Asignar</string>
     <string name="overlay_assign_learning">⏳ Pulsa una tecla...</string>
     <string name="overlay_joystick_ls">🕹️ Joystick LS</string>
