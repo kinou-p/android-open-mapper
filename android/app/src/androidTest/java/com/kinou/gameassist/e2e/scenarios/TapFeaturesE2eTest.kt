@@ -14,6 +14,7 @@ import com.kinou.gameassist.e2e.waitFor
 import com.kinou.gameassist.engine.TacticalEvent
 import com.kinou.gameassist.engine.TacticalKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -45,6 +46,23 @@ class TapFeaturesE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGameActi
     fun dpadStickClicksAndMenuButtonsEachTapTheirOwnCell() = tapsEveryInput(
         listOf("DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT", "BUTTON_THUMBL", "BUTTON_THUMBR", "BUTTON_START")
     )
+
+    @Test
+    fun swipeRolesSlideAFingerInTheirDirection() {
+        val roles = listOf(ButtonRole.SWIPE_UP, ButtonRole.SWIPE_DOWN, ButtonRole.SWIPE_LEFT, ButtonRole.SWIPE_RIGHT)
+        val keys = listOf("BUTTON_A", "BUTTON_B", "BUTTON_X", "BUTTON_Y")
+        // The middle cells leave room for a swipe on every side
+        val rig = startEngine(Profiles.profile("swipes", keys.zip(roles).map { (key, role) -> cell(key, 5, role) }))
+
+        rig.settle(500) // the game screen has drawn: its touch moves are not merged by a busy first frame
+        keys.forEach { rig.tap(it); rig.settle(250) }
+
+        waitFor("four swipes") { game.snapshotState().swipes.size >= 4 }
+        val swipes = game.snapshotState().swipes
+        assertEquals(listOf("up", "down", "left", "right"), swipes.map { it.direction })
+        assertTrue("each swipe slides through several moves: $swipes", swipes.all { it.moves >= 3 })
+        assertTrue("a swipe is not a tap", game.snapshotState().taps.isEmpty())
+    }
 
     @Test
     fun selectPlusBumpersOrDpadSwitchesProfileInsteadOfTapping() {

@@ -20,6 +20,10 @@ class ButtonProcessor(
         const val POINTER_BUTTON_START = 3
         const val MAX_POINTERS = 10
 
+        /** Swipe roles: length (fraction of the screen height) and duration of one swipe. */
+        const val SWIPE_DISTANCE = 0.2f
+        const val SWIPE_MS = 120L
+
         private val FIRE_KEYWORDS = arrayOf("fire", "tir", "shoot", "shot", "dispar", "tiro", "schuss", "fuego", "attak", "attack")
         private val RELOAD_KEYWORDS = arrayOf("reload", "recharg", "recarg", "recarreg", "nachlad", "ricarica", "charger")
         private val ADS_KEYWORDS = arrayOf("ads", "visee", "visée", "aim", "scope", "mira", "apuntar")
@@ -99,6 +103,12 @@ class ButtonProcessor(
         var moveTimeNanos: Long = 0L
         var releaseTimeNanos: Long = 0L
         var moved: Boolean = false
+        // Swipe: the finger slides from start to end between startTimeNanos and releaseTimeNanos
+        var swipe: Boolean = false
+        var startTimeNanos: Long = 0L
+        // Where the finger is now: a forced release lifts it there
+        var lastX: Float = 0f
+        var lastY: Float = 0f
     }
 
     @Volatile private var buttons: List<ButtonConfig> = emptyList()
@@ -290,7 +300,8 @@ class ButtonProcessor(
                 }
             }
 
-            val mode = (btn.mode as ButtonMode?) ?: ButtonMode.HOLD
+            // An imported profile may pair a role with a mode it does not allow (a swipe on HOLD)
+            val mode = ButtonConfig.coerceModeForRole(btn.role, (btn.mode as ButtonMode?) ?: ButtonMode.HOLD)
 
             // Mode 1: RAPID FIRE (Turbo semi-auto loop)
             if (mode == ButtonMode.RAPID_FIRE) {
@@ -380,6 +391,11 @@ class ButtonProcessor(
             var pointerId: Int? = null
 
             synchronized(lock) {
+                // A new press on a swipe button still sliding finishes that swipe first, so quick
+                // presses each get their own swipe (the engine already drops repeats of a held button).
+                if (btn.role.isSwipe) {
+                    pendingTapSlots.firstOrNull { it.active && it.btnId == btn.id }?.let { finishTapLocked(it) }
+                }
                 if (activePointers.containsKey(btn.id)) {
                     isAlreadyActive = true
                 } else {
@@ -414,36 +430,46 @@ class ButtonProcessor(
                         injector.touchDown(pid, tx, ty)
                     }
                     ButtonMode.TAP -> {
-                        val tapDuration = 42L + (Random.nextFloat() * 36f).toLong() // 42ms to 78ms
-                        val driftX = (Random.nextFloat() * 2f - 1f) * 2.5f // +/- 2.5px micro-drift
-                        val driftY = (Random.nextFloat() * 2f - 1f) * 2.5f
+                        val swipe = btn.role.isSwipe
+                        val tapDuration = if (swipe) SWIPE_MS else 42L + (Random.nextFloat() * 36f).toLong() // 42ms to 78ms
+                        val swipeDistance = SWIPE_DISTANCE * screenH
+                        val driftX = if (swipe) btn.role.swipeX * swipeDistance else (Random.nextFloat() * 2f - 1f) * 2.5f // +/- 2.5px micro-drift
+                        val driftY = if (swipe) btn.role.swipeY * swipeDistance else (Random.nextFloat() * 2f - 1f) * 2.5f
                         val nowNanos = System.nanoTime()
                         val moveNanos = nowNanos + (tapDuration / 2) * 1_000_000L
                         val releaseNanos = nowNanos + tapDuration * 1_000_000L
 
-                        // Immediate touch down
-                        injector.touchDown(pid, tx, ty)
+                        // Down and slot booking are one step under the lock: two presses from
+                        // different threads never take the same slot, and the engine loop never
+                        // sees a slot whose finger is not down yet.
+                        synchronized(lock) {
+                            injector.touchDown(pid, tx, ty)
 
-                        // Remove existing pending tap slot for this button if any
-                        for (slot in pendingTapSlots) {
-                            if (slot.active && slot.btnId == btn.id) {
-                                slot.active = false
-                                activeTapCount.decrementAndGet()
+                            // Remove existing pending tap slot for this button if any
+                            for (slot in pendingTapSlots) {
+                                if (slot.active && slot.btnId == btn.id) {
+                                    slot.active = false
+                                    activeTapCount.decrementAndGet()
+                                }
                             }
-                        }
-                        val freeSlot = pendingTapSlots.firstOrNull { !it.active }
-                        if (freeSlot != null) {
-                            freeSlot.pointerId = pid
-                            freeSlot.btnId = btn.id
-                            freeSlot.startX = tx
-                            freeSlot.startY = ty
-                            freeSlot.endX = tx + driftX
-                            freeSlot.endY = ty + driftY
-                            freeSlot.moveTimeNanos = moveNanos
-                            freeSlot.releaseTimeNanos = releaseNanos
-                            freeSlot.moved = false
-                            freeSlot.active = true
-                            activeTapCount.incrementAndGet()
+                            val freeSlot = pendingTapSlots.firstOrNull { !it.active }
+                            if (freeSlot != null) {
+                                freeSlot.pointerId = pid
+                                freeSlot.btnId = btn.id
+                                freeSlot.startX = tx
+                                freeSlot.startY = ty
+                                freeSlot.endX = tx + driftX
+                                freeSlot.endY = ty + driftY
+                                freeSlot.lastX = tx
+                                freeSlot.lastY = ty
+                                freeSlot.moveTimeNanos = moveNanos
+                                freeSlot.releaseTimeNanos = releaseNanos
+                                freeSlot.moved = false
+                                freeSlot.swipe = swipe
+                                freeSlot.startTimeNanos = nowNanos
+                                freeSlot.active = true
+                                activeTapCount.incrementAndGet()
+                            }
                         }
                     }
                     ButtonMode.RAPID_FIRE -> {}
@@ -461,7 +487,7 @@ class ButtonProcessor(
                 aimUp(btn)
                 continue
             }
-            val mode = (btn.mode as ButtonMode?) ?: ButtonMode.HOLD
+            val mode = ButtonConfig.coerceModeForRole(btn.role, (btn.mode as ButtonMode?) ?: ButtonMode.HOLD)
             if (mode == ButtonMode.RAPID_FIRE) {
                 activeRapidFireJobs.remove(btn.id)?.cancel()
                 val screenW = injector.screenWidth
@@ -518,31 +544,55 @@ class ButtonProcessor(
             val tap = pendingTapSlots[i]
             if (!tap.active) continue
 
-            if (!tap.moved && nowNanos >= tap.moveTimeNanos) {
-                tap.moved = true
-                injector.touchMove(tap.pointerId, tap.endX, tap.endY)
-            }
-            if (nowNanos >= tap.releaseTimeNanos) {
-                injector.touchUp(tap.pointerId, tap.endX, tap.endY)
-                val btnId = tap.btnId
-                val pid = tap.pointerId
-                tap.active = false
-                activeTapCount.decrementAndGet()
-                synchronized(lock) {
-                    if (activePointers[btnId] == pid) {
-                        activePointers.remove(btnId)
-                        freePointers.add(pid)
-                        if (fireButtonIds.contains(btnId)) activeFireCount.updateAndGet { c -> maxOf(0, c - 1) }
-                        if (adsButtonIds.contains(btnId)) activeAdsCount.updateAndGet { c -> maxOf(0, c - 1) }
+            // Under the lock: a releaseAll() or a new press can't free this finger between the
+            // check and the injection, so a stale move never lands on a reused pointer.
+            synchronized(lock) {
+                if (!tap.active) return@synchronized
+                if (tap.swipe) {
+                    if (nowNanos < tap.releaseTimeNanos) {
+                        val f = ((nowNanos - tap.startTimeNanos).toFloat() / (tap.releaseTimeNanos - tap.startTimeNanos)).coerceIn(0f, 1f)
+                        moveTapLocked(tap, tap.startX + (tap.endX - tap.startX) * f, tap.startY + (tap.endY - tap.startY) * f)
+                        return@synchronized
                     }
+                } else if (!tap.moved && nowNanos >= tap.moveTimeNanos) {
+                    tap.moved = true
+                    moveTapLocked(tap, tap.endX, tap.endY)
                 }
+                if (nowNanos >= tap.releaseTimeNanos) finishTapLocked(tap)
             }
+        }
+    }
+
+    private fun moveTapLocked(tap: PendingTapSlot, x: Float, y: Float) {
+        tap.lastX = x
+        tap.lastY = y
+        injector.touchMove(tap.pointerId, x, y)
+    }
+
+    /** Ends a tap or swipe at its end point and frees its finger. Call under [lock]. */
+    private fun finishTapLocked(tap: PendingTapSlot) {
+        if (tap.swipe) moveTapLocked(tap, tap.endX, tap.endY)
+        injector.touchUp(tap.pointerId, tap.endX, tap.endY)
+        tap.active = false
+        activeTapCount.decrementAndGet()
+        val btnId = tap.btnId
+        val pid = tap.pointerId
+        if (activePointers[btnId] == pid) {
+            activePointers.remove(btnId)
+            freePointers.add(pid)
+            if (fireButtonIds.contains(btnId)) activeFireCount.updateAndGet { c -> maxOf(0, c - 1) }
+            if (adsButtonIds.contains(btnId)) activeAdsCount.updateAndGet { c -> maxOf(0, c - 1) }
         }
     }
 
     fun releaseAll() {
         synchronized(lock) {
+            // A tap or swipe in progress is lifted where its finger is now, not back at the button
             for (slot in pendingTapSlots) {
+                if (slot.active && activePointers[slot.btnId] == slot.pointerId) {
+                    activePointers.remove(slot.btnId)
+                    injector.touchUp(slot.pointerId, slot.lastX, slot.lastY)
+                }
                 slot.active = false
             }
             activeTapCount.set(0)

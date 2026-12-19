@@ -14,7 +14,11 @@ enum class ButtonMode {
 }
 
 @Serializable
-enum class ButtonRole {
+enum class ButtonRole(
+    /** Direction of the swipe for the SWIPE_* roles (screen axes, y down); 0, 0 for the others. */
+    val swipeX: Float = 0f,
+    val swipeY: Float = 0f
+) {
     @SerialName("normal")
     NORMAL,
     @SerialName("fire")
@@ -32,7 +36,18 @@ enum class ButtonRole {
     // MOBA: press = finger down on the aim joystick of the game, the right stick drags it,
     // release = fire (e.g. Brawl Stars)
     @SerialName("aim_joystick")
-    AIM_JOYSTICK
+    AIM_JOYSTICK,
+    // One swipe per press, from the button towards its side (issue #55)
+    @SerialName("swipe_up")
+    SWIPE_UP(0f, -1f),
+    @SerialName("swipe_down")
+    SWIPE_DOWN(0f, 1f),
+    @SerialName("swipe_left")
+    SWIPE_LEFT(-1f, 0f),
+    @SerialName("swipe_right")
+    SWIPE_RIGHT(1f, 0f);
+
+    val isSwipe: Boolean get() = swipeX != 0f || swipeY != 0f
 }
 
 @Serializable
@@ -91,16 +106,22 @@ data class ButtonConfig(
 
         private val AIM_MODES: List<ButtonMode> = listOf(ButtonMode.HOLD)
 
+        private val SWIPE_MODES: List<ButtonMode> = listOf(ButtonMode.TAP)
+
         /**
          * Modes a button may use for a role. Aim is inherently a hold gesture (press to drop the
          * finger on the game aim joystick, release to fire), so TAP and RAPID_FIRE do not apply.
+         * A swipe is one gesture per press, like a tap.
          * The HUD editor shows exactly this list in its Mode menu.
          */
-        fun modesForRole(role: ButtonRole): List<ButtonMode> =
-            if (role == ButtonRole.AIM_JOYSTICK) AIM_MODES else STANDARD_MODES
+        fun modesForRole(role: ButtonRole): List<ButtonMode> = when {
+            role == ButtonRole.AIM_JOYSTICK -> AIM_MODES
+            role.isSwipe -> SWIPE_MODES
+            else -> STANDARD_MODES
+        }
 
-        /** Forces a mode that is incompatible with the role back to a valid one (HOLD for aim). */
+        /** Forces a mode that is incompatible with the role back to a valid one (HOLD for aim, TAP for swipes). */
         fun coerceModeForRole(role: ButtonRole, mode: ButtonMode): ButtonMode =
-            if (role == ButtonRole.AIM_JOYSTICK) ButtonMode.HOLD else mode
+            modesForRole(role).let { if (mode in it) mode else it.first() }
     }
 }

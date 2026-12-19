@@ -419,6 +419,9 @@ class HudEditorOverlayView(
     private val btnCamRecoilDecRect = RectF()
 
     init {
+        // An imported profile may pair a role with a mode it does not allow (a swipe on HOLD):
+        // show and save the mode the engine really uses.
+        profile.buttons.forEach { it.mode = ButtonConfig.coerceModeForRole(it.role, it.mode) }
         isFocusable = true
         isFocusableInTouchMode = true
         isHapticFeedbackEnabled = true
@@ -620,10 +623,14 @@ class HudEditorOverlayView(
                     ButtonRole.TOGGLE_STRAFE -> context.getString(R.string.overlay_role_strafe_badge) to 0xEE00FF66.toInt()
                     ButtonRole.SWITCH_PROFILE -> context.getString(R.string.overlay_role_profile_badge) to 0xEE9C27B0.toInt()
                     ButtonRole.AIM_JOYSTICK -> context.getString(R.string.overlay_role_aim_badge) to 0xEEFFD600.toInt()
+                    ButtonRole.SWIPE_UP -> context.getString(R.string.overlay_role_swipe_up_badge) to 0xEEFF66CC.toInt()
+                    ButtonRole.SWIPE_DOWN -> context.getString(R.string.overlay_role_swipe_down_badge) to 0xEEFF66CC.toInt()
+                    ButtonRole.SWIPE_LEFT -> context.getString(R.string.overlay_role_swipe_left_badge) to 0xEEFF66CC.toInt()
+                    ButtonRole.SWIPE_RIGHT -> context.getString(R.string.overlay_role_swipe_right_badge) to 0xEEFF66CC.toInt()
                     ButtonRole.NORMAL -> "" to 0
                 }
                 roleBadgeBgPaint.color = roleBgColor
-                val badgeW = if (b.role == ButtonRole.SWITCH_PROFILE || b.role == ButtonRole.TOGGLE_RECOIL || b.role == ButtonRole.TOGGLE_STRAFE) 42f * density else 34f * density
+                val badgeW = if (b.role == ButtonRole.SWITCH_PROFILE || b.role == ButtonRole.TOGGLE_RECOIL || b.role == ButtonRole.TOGGLE_STRAFE || b.role.isSwipe) 42f * density else 34f * density
                 val badgeH = 16f * density
                 val topY = by - br - badgeH - 2f
                 canvas.drawRoundRect(bx - badgeW, topY, bx + badgeW, topY + badgeH, 6f, 6f, roleBadgeBgPaint)
@@ -1052,6 +1059,10 @@ class HudEditorOverlayView(
         ButtonRole.TOGGLE_STRAFE -> context.getString(R.string.overlay_role_strafe_label)
         ButtonRole.SWITCH_PROFILE -> context.getString(R.string.overlay_role_profile_label)
         ButtonRole.AIM_JOYSTICK -> context.getString(R.string.overlay_role_aim_label)
+        ButtonRole.SWIPE_UP -> context.getString(R.string.overlay_role_swipe_up_label)
+        ButtonRole.SWIPE_DOWN -> context.getString(R.string.overlay_role_swipe_down_label)
+        ButtonRole.SWIPE_LEFT -> context.getString(R.string.overlay_role_swipe_left_label)
+        ButtonRole.SWIPE_RIGHT -> context.getString(R.string.overlay_role_swipe_right_label)
         ButtonRole.NORMAL -> context.getString(R.string.btn_tag_normal)
     }
 
@@ -1063,6 +1074,7 @@ class HudEditorOverlayView(
         ButtonRole.TOGGLE_STRAFE -> 0xFF00FF66.toInt()
         ButtonRole.SWITCH_PROFILE -> 0xFF9C27B0.toInt()
         ButtonRole.AIM_JOYSTICK -> 0xFFFFD600.toInt()
+        ButtonRole.SWIPE_UP, ButtonRole.SWIPE_DOWN, ButtonRole.SWIPE_LEFT, ButtonRole.SWIPE_RIGHT -> 0xFFFF66CC.toInt()
         ButtonRole.NORMAL -> 0xFF243040.toInt()
     }
 

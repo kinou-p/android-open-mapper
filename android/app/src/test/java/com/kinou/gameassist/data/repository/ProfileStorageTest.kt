@@ -160,7 +160,7 @@ class ProfileStorageTest {
             ButtonMode.values().map { json.encodeToString(it) }
         )
         assertEquals(
-            listOf("\"normal\"", "\"fire\"", "\"reload\"", "\"ads\"", "\"toggle_recoil\"", "\"toggle_strafe\"", "\"switch_profile\"", "\"aim_joystick\""),
+            listOf("\"normal\"", "\"fire\"", "\"reload\"", "\"ads\"", "\"toggle_recoil\"", "\"toggle_strafe\"", "\"switch_profile\"", "\"aim_joystick\"", "\"swipe_up\"", "\"swipe_down\"", "\"swipe_left\"", "\"swipe_right\""),
             ButtonRole.values().map { json.encodeToString(it) }
         )
         val saved = json.encodeToString(sample())

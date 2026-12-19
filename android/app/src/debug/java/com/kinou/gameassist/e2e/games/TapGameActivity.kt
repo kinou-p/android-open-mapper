@@ -13,7 +13,12 @@ object TapLayout {
     fun cellY(cell: Int) = ((cell / COLS) + 0.5f) / ROWS
 }
 
-data class TapState(val taps: List<Int>, val missedTaps: Int, val pointersDown: Int)
+/** A finger that slid [SWIPE_MIN_PX] or more: its [direction] ("up", "down", "left", "right") and how many moves it sent. */
+data class TapSwipe(val direction: String, val moves: Int)
+
+data class TapState(val taps: List<Int>, val missedTaps: Int, val pointersDown: Int, val swipes: List<TapSwipe> = emptyList())
+
+const val SWIPE_MIN_PX = 60f
 
 /**
  * A menu or puzzle style game: it only counts which cell of the grid is tapped, and in which
@@ -22,7 +27,10 @@ data class TapState(val taps: List<Int>, val missedTaps: Int, val pointersDown: 
 class TapGameView(context: Context) : GameView(context) {
 
     private val down = HashMap<Int, Int>() // pointer id -> cell
+    private val downAt = HashMap<Int, Pair<Float, Float>>()
+    private val moves = HashMap<Int, Int>()
     private val taps = ArrayList<Int>()
+    private val swipes = ArrayList<TapSwipe>()
     private var missed = 0
 
     private fun cellAt(x: Float, y: Float): Int {
@@ -32,23 +40,46 @@ class TapGameView(context: Context) : GameView(context) {
     }
 
     override fun onPointerDown(id: Int, x: Float, y: Float) {
-        synchronized(lock) { down[id] = cellAt(x, y) }
+        synchronized(lock) {
+            down[id] = cellAt(x, y)
+            downAt[id] = x to y
+            moves[id] = 0
+        }
     }
 
-    override fun onPointerMove(id: Int, x: Float, y: Float) {}
+    override fun onPointerMove(id: Int, x: Float, y: Float) {
+        synchronized(lock) { moves[id] = (moves[id] ?: 0) + 1 }
+    }
 
-    /** A tap counts when the finger is lifted on the same cell it went down on. */
+    /** A finger that slid far is a swipe; otherwise a tap counts when lifted on the cell it went down on. */
     override fun onPointerUp(id: Int, x: Float, y: Float) {
         synchronized(lock) {
             val start = down.remove(id) ?: return
+            val (x0, y0) = downAt.remove(id) ?: return
+            val moved = moves.remove(id) ?: 0
+            val dx = x - x0
+            val dy = y - y0
+            if (kotlin.math.hypot(dx, dy) >= SWIPE_MIN_PX) {
+                val direction = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                    if (dx > 0) "right" else "left"
+                } else {
+                    if (dy > 0) "down" else "up"
+                }
+                swipes += TapSwipe(direction, moved)
+                return
+            }
             val end = cellAt(x, y)
             if (start >= 0 && start == end) taps += start else missed++
         }
     }
 
-    override fun onCancelAll() = synchronized(lock) { down.clear() }
+    override fun onCancelAll() = synchronized(lock) {
+        down.clear()
+        downAt.clear()
+        moves.clear()
+    }
 
-    fun snapshotState(): TapState = synchronized(lock) { TapState(taps.toList(), missed, down.size) }
+    fun snapshotState(): TapState = synchronized(lock) { TapState(taps.toList(), missed, down.size, swipes.toList()) }
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat() / TapLayout.COLS
