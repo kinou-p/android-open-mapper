@@ -272,6 +272,8 @@ class HudEditorE2eTest {
         waitFor("the button to be selected") { view.selectedButton != null }
         waitFor("the Role button to be drawn") { !view.btnRoleRect.isEmpty }
 
+        instrumentation.runOnMainSync { view.selectedButton!!.mode = ButtonMode.RAPID_FIRE }
+
         tap(view, view.btnRoleRect.centerX(), view.btnRoleRect.centerY())
         waitFor("the role menu to open") { view.menuRowRects.size == ButtonRole.entries.size }
         val swipe = view.menuRowRects[ButtonRole.entries.indexOf(ButtonRole.SWIPE_LEFT)]
@@ -279,5 +281,15 @@ class HudEditorE2eTest {
 
         waitFor("the swipe role to be applied") { view.selectedButton?.role == ButtonRole.SWIPE_LEFT }
         assertEquals(ButtonMode.TAP, view.selectedButton?.mode)
+    }
+
+    @Test
+    fun anImportedSwipeOnHoldOpensAsTap() {
+        val button = Profiles.button("hud_s", "BUTTON_B", 0.3f, 0.3f, ButtonMode.HOLD, ButtonRole.SWIPE_UP)
+        val profile = Profiles.profile("e2e_hud_swipe", listOf(button))
+
+        instrumentation.runOnMainSync { HudEditorOverlayView(context, profile, {}, {}) }
+
+        assertEquals(ButtonMode.TAP, profile.buttons.single().mode)
     }
 }

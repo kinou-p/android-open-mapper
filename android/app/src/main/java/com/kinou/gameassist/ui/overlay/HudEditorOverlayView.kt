@@ -419,6 +419,9 @@ class HudEditorOverlayView(
     private val btnCamRecoilDecRect = RectF()
 
     init {
+        // An imported profile may pair a role with a mode it does not allow (a swipe on HOLD):
+        // show and save the mode the engine really uses.
+        profile.buttons.forEach { it.mode = ButtonConfig.coerceModeForRole(it.role, it.mode) }
         isFocusable = true
         isFocusableInTouchMode = true
         isHapticFeedbackEnabled = true

@@ -107,14 +107,32 @@ class SwipeRoleTest {
     }
 
     @Test
-    fun holdingTheButtonSwipesOnlyOnce() {
+    fun aQuickSecondPressFinishesTheFirstSwipeAndStartsANewOne() {
         processor.updateButtons(listOf(swipe(ButtonRole.SWIPE_UP)))
         val start = System.nanoTime()
         processor.onButtonDown("BUTTON_A")
+        processor.onButtonUp("BUTTON_A")
         processor.onButtonDown("BUTTON_A")
+
+        val firstUp = touches.first { it.kind == "up" }
+        assertEquals("the first swipe ends at its full length", 0.5f * h - dist, firstUp.y, 0.01f)
+        runFrames(start)
+        assertEquals(2, touches.count { it.kind == "down" })
+        assertEquals(2, touches.count { it.kind == "up" })
+    }
+
+    @Test
+    fun twoSwipeButtonsAtOnceEachKeepTheirOwnFinger() {
+        processor.updateButtons(listOf(swipe(ButtonRole.SWIPE_UP, "BUTTON_A"), swipe(ButtonRole.SWIPE_DOWN, "BUTTON_B")))
+        val start = System.nanoTime()
+        processor.onButtonDown("BUTTON_A")
+        processor.onButtonDown("BUTTON_B")
         runFrames(start)
 
-        assertEquals(1, touches.count { it.kind == "down" })
+        val ups = touches.filter { it.kind == "up" }
+        assertEquals(2, ups.size)
+        assertEquals(2, ups.map { it.pointerId }.toSet().size)
+        assertEquals(setOf(0.5f * h - dist, 0.5f * h + dist), ups.map { it.y }.toSet())
     }
 
     @Test
@@ -141,10 +159,17 @@ class SwipeRoleTest {
         processor.updateButtons(listOf(swipe(ButtonRole.SWIPE_UP)))
         processor.onButtonDown("BUTTON_A")
 
+        val start = System.nanoTime()
+        processor.processPendingTaps(start + ButtonProcessor.SWIPE_MS / 2 * ms)
+        val midway = touches.last()
+
         processor.releaseAll()
 
         val finger = touches.first().pointerId
-        assertTrue("lifted", touches.any { it.kind == "up" && it.pointerId == finger })
+        val up = touches.single { it.kind == "up" }
+        assertEquals(finger, up.pointerId)
+        assertEquals("lifted where the finger is, not back at the button", midway.y, up.y, 0.01f)
+        assertTrue(up.y < 0.5f * h)
         val count = touches.size
         runFrames(System.nanoTime())
         assertEquals("nothing after the release", count, touches.size)
