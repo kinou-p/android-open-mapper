@@ -373,7 +373,12 @@ enum class ControllerLayoutType {
     PLAYSTATION_HID_DRIVER,
     NINTENDO_SWITCH,
     GENERIC_BLUETOOTH,
-    GENERIC_USB
+    GENERIC_USB,
+    /**
+     * Cheap no-brand USB pad read as a plain HID joystick (buttons from BTN_TRIGGER, issue #54):
+     * right stick X on ABS_RZ and Y on ABS_Z, like the DragonRise chip most of them use
+     */
+    PLAIN_JOYSTICK
 }
 
 enum class StickRangeMode {

@@ -225,6 +225,29 @@ class DiagnosticsReportTest {
     }
 
     @Test
+    fun aControllerShowsItsVendorAndProductIds() {
+        // Which chip a no-brand pad uses (issue #54)
+        val out = sample(gamepads = listOf(GamepadInfo("USB Gamepad", "USB-C OTG", null, vendorId = 0x0079, productId = 0x0006))).format()
+
+        assertTrue(out.contains("- USB Gamepad (0079:0006) - USB-C OTG"))
+    }
+
+    @Test
+    fun aControllerWithoutIdsShowsNone() {
+        val out = sample(gamepads = listOf(GamepadInfo("Pad", "Bluetooth", null))).format()
+
+        assertTrue(out.contains("- Pad - Bluetooth"))
+    }
+
+    @Test
+    fun inputNodesListTheButtonCodesTheySend() {
+        val node = InputNodeInfo("/dev/input/event9", "USB Gamepad", "PLAIN_JOYSTICK", "UNSIGNED_8BIT", emptyList(), keys = listOf(0x120, 0x121, 0x12b))
+        val out = sample(inputNodes = listOf(node)).format()
+
+        assertTrue(out.contains("  - keys: 0120 0121 012b"))
+    }
+
+    @Test
     fun noInputNodeIsReportedExplicitly() {
         val out = sample(inputNodes = emptyList()).format()
 

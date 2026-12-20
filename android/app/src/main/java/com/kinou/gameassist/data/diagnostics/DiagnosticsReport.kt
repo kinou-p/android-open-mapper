@@ -13,7 +13,10 @@ data class GamepadInfo(
     val connection: String,
     val batteryPercent: Int?,
     /** Axes reported by Android (`InputDevice.getMotionRanges`). Empty means Android exposes none. */
-    val axes: List<GamepadAxis> = emptyList()
+    val axes: List<GamepadAxis> = emptyList(),
+    /** USB / Bluetooth ids, which tell which chip a no-brand pad uses; 0 when Android does not know them. */
+    val vendorId: Int = 0,
+    val productId: Int = 0
 )
 
 /**
@@ -27,7 +30,9 @@ data class InputNodeInfo(
     val layout: String,
     val stickRange: String,
     /** Raw `ABS (0003)` lines, e.g. `ABS_Z (0002): value 128, min 0, max 255, flat 15, fuzz 0`. */
-    val axes: List<String>
+    val axes: List<String>,
+    /** Raw `KEY (0001)` codes: which buttons the pad really sends. */
+    val keys: List<Int> = emptyList()
 )
 
 /**
@@ -93,7 +98,8 @@ data class DiagnosticsReport(
         } else {
             gamepads.forEach { gamepad ->
                 val battery = gamepad.batteryPercent?.let { "battery $it%" } ?: "battery unknown"
-                appendLine("- ${sanitize(gamepad.name)} - ${gamepad.connection} - $battery")
+                val ids = if (gamepad.vendorId != 0) " (%04x:%04x)".format(gamepad.vendorId, gamepad.productId) else ""
+                appendLine("- ${sanitize(gamepad.name)}$ids - ${gamepad.connection} - $battery")
                 appendLine("  axes: " + renderAxes(gamepad.axes))
             }
         }
@@ -110,6 +116,7 @@ data class DiagnosticsReport(
                 } else {
                     node.axes.forEach { appendLine("  - ${sanitize(it)}") }
                 }
+                if (node.keys.isNotEmpty()) appendLine("  - keys: " + node.keys.joinToString(" ") { "%04x".format(it) })
             }
         }
         appendLine()
