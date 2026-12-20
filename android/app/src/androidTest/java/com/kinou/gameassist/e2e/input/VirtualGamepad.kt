@@ -26,7 +26,7 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
 
         /**
          * A cheap no-brand USB pad (DragonRise 0079:0006), a plain HID joystick: 12 buttons from
-         * BTN_TRIGGER, sticks 0..255 with the right one on ABS_Z / ABS_RZ, no analog triggers.
+         * BTN_TRIGGER, sticks 0..255 with the right one on ABS_RZ (X) / ABS_Z (Y), no analog triggers.
          */
         USB_JOYSTICK("OM Test USB Device", 0x0079, 0x0006, "usb", 0, 255, 0, plainJoystick = true),
 
@@ -38,8 +38,9 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
     private val pipes = automation.executeShellCommandRw("uinput -")
     private val toPad = ParcelFileDescriptor.AutoCloseOutputStream(pipes[1])
     private val stickCenter = (model.stickMin + model.stickMax + 1) / 2
-    private val rightStickX = if (model.plainJoystick) ABS_Z else ABS_RX
-    private val rightStickY = if (model.plainJoystick) ABS_RZ else ABS_RY
+    // A plain joystick (DragonRise chip): right stick X on ABS_RZ, Y on ABS_Z
+    private val rightStickX = if (model.plainJoystick) ABS_RZ else ABS_RX
+    private val rightStickY = if (model.plainJoystick) ABS_Z else ABS_RY
 
     /** The kernel event node, e.g. /dev/input/event12. */
     val node: String

@@ -160,7 +160,7 @@ class LinuxInputReader(
                     else if (rawValue > 255L) rawValue > 8000L
                     else rawValue > 60L
                 }
-                ControllerLayoutType.GENERIC_BLUETOOTH, ControllerLayoutType.GENERIC_USB -> {
+                ControllerLayoutType.GENERIC_BLUETOOTH, ControllerLayoutType.GENERIC_USB, ControllerLayoutType.PLAIN_JOYSTICK -> {
                     when {
                         rawValue < 0L -> (rawValue + 32768L) > 8000L
                         rawValue > 32767L -> rawValue > 16000L
@@ -240,6 +240,15 @@ class LinuxInputReader(
                     0x0005 -> AxisTarget.RIGHT_Y
                     0x000a, 0x0003 -> AxisTarget.TRIGGER_L2
                     0x0009, 0x0004 -> AxisTarget.TRIGGER_R2
+                    0x0010 -> AxisTarget.HAT_X
+                    0x0011 -> AxisTarget.HAT_Y
+                    else -> AxisTarget.NONE
+                }
+                ControllerLayoutType.PLAIN_JOYSTICK -> when (code) {
+                    0x0000 -> AxisTarget.LEFT_X
+                    0x0001 -> AxisTarget.LEFT_Y
+                    0x0005 -> AxisTarget.RIGHT_X
+                    0x0002 -> AxisTarget.RIGHT_Y
                     0x0010 -> AxisTarget.HAT_X
                     0x0011 -> AxisTarget.HAT_Y
                     else -> AxisTarget.NONE
@@ -442,7 +451,7 @@ class LinuxInputReader(
             if (isVirtualOrInternal) return null
 
             // Cheap no-brand USB pads are plain HID joysticks: buttons from BTN_TRIGGER (0x120) instead of
-            // BTN_SOUTH (0x130), and the right stick on ABS_Z / ABS_RZ like a standard HID pad (issue #54)
+            // BTN_SOUTH (0x130), and the right stick on ABS_RZ (X) / ABS_Z (Y), see PLAIN_JOYSTICK (issue #54)
             val keyCodes = parseKeyCodes(block, kernelWordBits)
             val isPlainJoystick = keyCodes.any { it in 0x120..0x12f } && keyCodes.none { it in 0x130..0x13e }
 
@@ -542,9 +551,10 @@ class LinuxInputReader(
                 isSwitch -> ControllerLayoutType.NINTENDO_SWITCH
                 isXbox && isBluetooth -> ControllerLayoutType.XBOX_BLUETOOTH
                 isXbox && !isBluetooth -> ControllerLayoutType.XBOX_WIRED_USB
+                isPlainJoystick -> ControllerLayoutType.PLAIN_JOYSTICK
                 isBluetooth -> ControllerLayoutType.GENERIC_BLUETOOTH
                 // GENERIC_BLUETOOTH already maps ABS_Z / ABS_RZ to the right stick and GAS / BRAKE to the triggers
-                hasRightStickOnZRz || isPlainJoystick -> ControllerLayoutType.GENERIC_BLUETOOTH
+                hasRightStickOnZRz -> ControllerLayoutType.GENERIC_BLUETOOTH
                 hasAbsGasOrBrake -> ControllerLayoutType.GENERIC_USB
                 else -> ControllerLayoutType.XBOX_WIRED_USB
             }
@@ -556,7 +566,7 @@ class LinuxInputReader(
                 ControllerLayoutType.XBOX_BLUETOOTH -> StickRangeMode.UNSIGNED_16BIT
                 ControllerLayoutType.XBOX_WIRED_USB -> StickRangeMode.UNSIGNED_16BIT
                 ControllerLayoutType.GENERIC_BLUETOOTH -> StickRangeMode.UNSIGNED_16BIT
-                ControllerLayoutType.GENERIC_USB -> StickRangeMode.AUTO
+                ControllerLayoutType.GENERIC_USB, ControllerLayoutType.PLAIN_JOYSTICK -> StickRangeMode.AUTO
             }
 
             return GamepadNodeInfo(
@@ -566,7 +576,8 @@ class LinuxInputReader(
                 stickRange = stickRange,
                 isBluetooth = isBluetooth,
                 absAxes = parseAbsAxisLines(block),
-                absRanges = parseAbsRanges(block)
+                absRanges = parseAbsRanges(block),
+                keyCodes = keyCodes
             )
         }
     }
@@ -1007,5 +1018,7 @@ data class GamepadNodeInfo(
     /** Raw `ABS (0003)` lines of the node's `getevent -p` block, for the bug report. */
     val absAxes: List<String> = emptyList(),
     /** Min..max of each `ABS_*` code, when `getevent -p` gave them. */
-    val absRanges: Map<Int, LongRange> = emptyMap()
+    val absRanges: Map<Int, LongRange> = emptyMap(),
+    /** `KEY (0001)` codes of the node, for the bug report. */
+    val keyCodes: Set<Int> = emptySet()
 )

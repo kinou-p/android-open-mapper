@@ -120,17 +120,18 @@ class ControllerDetectionTest {
     )
 
     @Test
-    fun aCheapUsbJoystickReadsItsRightStickOnZAndRz() {
+    fun aCheapUsbJoystickReadsItsRightStickXOnRzAndYOnZ() {
         val info = LinuxInputReader.parseGamepadNodeInfo(
             geteventBlock("/dev/input/event9", "DragonRise Inc.   Generic   USB  Joystick  ", plainJoystickKeys, plainJoystickAxes)
         )
 
         assertNotNull(info)
-        // Not the Xbox layout, which would read Z / RZ as the triggers
-        assertEquals(ControllerLayoutType.GENERIC_BLUETOOTH, info!!.layoutType)
+        // Not the Xbox layout, which would read Z / RZ as the triggers, nor the HID pad one (Z = X):
+        // pushing right turned the view down on a real one (issue #54)
+        assertEquals(ControllerLayoutType.PLAIN_JOYSTICK, info!!.layoutType)
         assertEquals(StickRangeMode.UNSIGNED_8BIT, info.stickRange)
-        assertEquals(AxisTarget.RIGHT_X, LinuxInputReader.axisTarget(info.layoutType, 0x0002))
-        assertEquals(AxisTarget.RIGHT_Y, LinuxInputReader.axisTarget(info.layoutType, 0x0005))
+        assertEquals(AxisTarget.RIGHT_X, LinuxInputReader.axisTarget(info.layoutType, 0x0005))
+        assertEquals(AxisTarget.RIGHT_Y, LinuxInputReader.axisTarget(info.layoutType, 0x0002))
         assertEquals(AxisTarget.HAT_X, LinuxInputReader.axisTarget(info.layoutType, 0x0010))
     }
 
@@ -141,7 +142,7 @@ class ControllerDetectionTest {
         )
 
         assertNotNull("its BTN_TRIGGER buttons make it a controller", info)
-        assertEquals(ControllerLayoutType.GENERIC_BLUETOOTH, info!!.layoutType)
+        assertEquals(ControllerLayoutType.PLAIN_JOYSTICK, info!!.layoutType)
     }
 
     @Test
@@ -162,11 +163,11 @@ class ControllerDetectionTest {
     """.trimIndent()
 
     @Test
-    fun aCheapUsbJoystickFromTheProcFileReadsItsRightStickOnZAndRz() {
+    fun aCheapUsbJoystickFromTheProcFileGetsThePlainJoystickLayout() {
         val info = LinuxInputReader.parseGamepadNodeInfo(procBlock("fff00000000 0 0 0 0"))
 
         assertEquals("/dev/input/event9", info!!.nodePath)
-        assertEquals(ControllerLayoutType.GENERIC_BLUETOOTH, info.layoutType)
+        assertEquals(ControllerLayoutType.PLAIN_JOYSTICK, info.layoutType)
     }
 
     @Test
