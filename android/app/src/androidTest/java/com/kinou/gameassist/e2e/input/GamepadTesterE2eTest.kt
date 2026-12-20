@@ -73,4 +73,15 @@ class GamepadTesterE2eTest {
 
         waitForText("A + B")
     }
+
+    @Test
+    fun aSnesStylePadShowsTheNamesOfItsOwnKeyLayout() {
+        // Same names as the raw reader gives it in game: buttons 1 and 2 are X and A
+        val pad = plugAndOpenTheTester(VirtualGamepad.Model.SNES_USB_JOYSTICK)
+
+        pad.press(VirtualGamepad.JOYSTICK_BUTTONS[0])
+        pad.press(VirtualGamepad.JOYSTICK_BUTTONS[1])
+
+        waitForText("X + A")
+    }
 }

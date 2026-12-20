@@ -31,7 +31,13 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
         USB_JOYSTICK("OM Test USB Device", 0x0079, 0x0006, "usb", 0, 255, 0, plainJoystick = true),
 
         /** The most basic cheap pad: numbered buttons, one stick (ABS_X / ABS_Y) and nothing else. */
-        BASIC_USB_JOYSTICK("OM Test Basic USB Device", 0x0079, 0x0005, "usb", 0, 255, 0, plainJoystick = true, leftStickOnly = true)
+        BASIC_USB_JOYSTICK("OM Test Basic USB Device", 0x0079, 0x0005, "usb", 0, 255, 0, plainJoystick = true, leftStickOnly = true),
+
+        /**
+         * A DragonRise SNES-style USB pad: Android has its own key layout for it (Vendor_0079_Product_0011.kl),
+         * with buttons 1-4 as X A B Y and its D-pad on ABS_X / ABS_Y.
+         */
+        SNES_USB_JOYSTICK("OM Test SNES USB Device", 0x0079, 0x0011, "usb", 0, 255, 0, plainJoystick = true, leftStickOnly = true)
     }
 
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
