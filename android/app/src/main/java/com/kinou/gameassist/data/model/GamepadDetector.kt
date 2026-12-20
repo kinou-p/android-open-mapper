@@ -7,6 +7,7 @@ import android.os.Build
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import com.kinou.gameassist.engine.GamepadKeys
 import com.kinou.gameassist.util.InputDeviceCallbacks
 import com.kinou.gameassist.util.AppLog
 import kotlinx.coroutines.channels.awaitClose
@@ -173,7 +174,7 @@ object GamepadDetector {
         KeyEvent.KEYCODE_DPAD_DOWN,
         KeyEvent.KEYCODE_DPAD_LEFT,
         KeyEvent.KEYCODE_DPAD_RIGHT
-    )
+    ) + (KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16).toList() // plain USB joysticks only have numbered buttons (issue #54)
 
     fun getConnectedGamepads(context: Context): List<GamepadDevice> {
         val list = mutableListOf<GamepadDevice>()
@@ -221,6 +222,7 @@ object GamepadDetector {
                         BooleanArray(STANDARD_GAMEPAD_KEYS.size) { false }
                     }
                     val hasAnyGamepadKey = hasKeysResult.any { it }
+                    GamepadKeys.rememberDevice(id, hasButtonA = hasKeysResult[0])
 
                     val hasStickAxes = (dev.getMotionRange(MotionEvent.AXIS_X) != null && dev.getMotionRange(MotionEvent.AXIS_Y) != null) &&
                             (dev.getMotionRange(MotionEvent.AXIS_Z) != null ||

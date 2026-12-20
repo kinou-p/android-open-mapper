@@ -13,7 +13,7 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
     /** How the pad introduces itself, which decides the button layout and stick range OpenMapper picks. */
     enum class Model(
         val deviceName: String, val vid: Int, val pid: Int, val bus: String, val stickMin: Int, val stickMax: Int, val triggerMax: Int,
-        val plainJoystick: Boolean = false
+        val plainJoystick: Boolean = false, val leftStickOnly: Boolean = false
     ) {
         /** Xbox 360 over USB: sticks -32768..32767, triggers 0..255 on ABS_Z / ABS_RZ. */
         XBOX("OM Test Xbox 360 Controller", 0x045e, 0x028e, "usb", -32768, 32767, 255),
@@ -28,7 +28,10 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
          * A cheap no-brand USB pad (DragonRise 0079:0006), a plain HID joystick: 12 buttons from
          * BTN_TRIGGER, sticks 0..255 with the right one on ABS_Z / ABS_RZ, no analog triggers.
          */
-        USB_JOYSTICK("OM Test USB Device", 0x0079, 0x0006, "usb", 0, 255, 0, plainJoystick = true)
+        USB_JOYSTICK("OM Test USB Device", 0x0079, 0x0006, "usb", 0, 255, 0, plainJoystick = true),
+
+        /** The most basic cheap pad: numbered buttons, one stick (ABS_X / ABS_Y) and nothing else. */
+        BASIC_USB_JOYSTICK("OM Test Basic USB Device", 0x0079, 0x0005, "usb", 0, 255, 0, plainJoystick = true, leftStickOnly = true)
     }
 
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -66,9 +69,10 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
     }
 
     private fun registerCommand(): String {
-        val sticks = listOf(ABS_X, ABS_Y, rightStickX, rightStickY).map { Triple(it, model.stickMin, model.stickMax) }
+        val stickCodes = if (model.leftStickOnly) listOf(ABS_X, ABS_Y) else listOf(ABS_X, ABS_Y, rightStickX, rightStickY)
+        val sticks = stickCodes.map { Triple(it, model.stickMin, model.stickMax) }
         val triggers = if (model.plainJoystick) emptyList() else listOf(ABS_Z, ABS_RZ).map { Triple(it, 0, model.triggerMax) }
-        val hat = listOf(ABS_HAT0X, ABS_HAT0Y).map { Triple(it, -1, 1) }
+        val hat = if (model.leftStickOnly) emptyList() else listOf(ABS_HAT0X, ABS_HAT0Y).map { Triple(it, -1, 1) }
         val axes = sticks + triggers + hat
         val buttons = if (model.plainJoystick) JOYSTICK_BUTTONS else BUTTONS
         val absInfo = axes.joinToString(",") { (code, min, max) ->

@@ -36,13 +36,32 @@ class LinuxInputReader(
         private val KEY_CODE_REGEX = Regex("""\b([0-9a-fA-F]{4})\b""")
         private val NEXT_EVENT_TYPE = Regex("""[A-Z]+ \(00[0-9a-fA-F]{2}\):|input props""")
 
+        private val PROC_KEY_BITMASK = Regex("""B: KEY=([0-9a-fA-F ]+)""")
+
         /**
-         * KEY codes listed by `getevent -p` for one device, e.g. `KEY (0001): 0120  0121  0122`.
-         * Empty for `/proc/bus/input/devices` blocks, which only carry a bitmask.
+         * KEY codes of one device: listed by `getevent -p` (`KEY (0001): 0120  0121  0122`), or the
+         * `B: KEY=fff00000000 0 0 0 0` bitmask of `/proc/bus/input/devices`, written in kernel
+         * longs of [kernelWordBits] bits, highest first.
          */
-        internal fun parseKeyCodes(block: String): Set<Int> {
-            val keySection = block.substringAfter("KEY (0001):", missingDelimiterValue = "").split(NEXT_EVENT_TYPE)[0]
-            return KEY_CODE_REGEX.findAll(keySection).mapNotNull { it.groupValues[1].toIntOrNull(16) }.toSet()
+        internal fun parseKeyCodes(block: String, kernelWordBits: Int = 64): Set<Int> {
+            val keySection = block.substringAfter("KEY (0001):", missingDelimiterValue = "")
+            if (keySection.isNotEmpty()) {
+                return KEY_CODE_REGEX.findAll(keySection.split(NEXT_EVENT_TYPE)[0]).mapNotNull { it.groupValues[1].toIntOrNull(16) }.toSet()
+            }
+            val words = PROC_KEY_BITMASK.find(block)?.groupValues?.get(1)?.trim()?.split(' ') ?: return emptySet()
+            return words.reversed().flatMapIndexed { i, word ->
+                val bits = word.toULongOrNull(16) ?: 0uL
+                (0 until kernelWordBits).filter { (bits shr it) and 1uL == 1uL }.map { i * kernelWordBits + it }
+            }.toSet()
+        }
+
+        internal fun isKernel64Bit(): Boolean {
+            return try {
+                val arch = System.getProperty("os.arch") ?: ""
+                arch.contains("64") || android.os.Process.is64Bit()
+            } catch (e: Exception) {
+                true
+            }
         }
 
         /**
@@ -385,8 +404,9 @@ class LinuxInputReader(
                         content.split("\n\n")
                     }
 
+                    val kernelWordBits = if (isKernel64Bit()) 64 else 32
                     for (block in blocks) {
-                        val info = parseGamepadNodeInfo(block)
+                        val info = parseGamepadNodeInfo(block, kernelWordBits)
                         if (info != null && seenPaths.add(info.nodePath)) {
                             nodes.add(info)
                         }
@@ -398,7 +418,7 @@ class LinuxInputReader(
             return nodes
         }
 
-        internal fun parseGamepadNodeInfo(block: String): GamepadNodeInfo? {
+        internal fun parseGamepadNodeInfo(block: String, kernelWordBits: Int = 64): GamepadNodeInfo? {
             val isVirtualOrInternal = block.contains("uinput", ignoreCase = true) ||
                                       block.contains("xiaomi", ignoreCase = true) ||
                                       block.contains("touchscreen", ignoreCase = true) ||
@@ -423,7 +443,7 @@ class LinuxInputReader(
 
             // Cheap no-brand USB pads are plain HID joysticks: buttons from BTN_TRIGGER (0x120) instead of
             // BTN_SOUTH (0x130), and the right stick on ABS_Z / ABS_RZ like a standard HID pad (issue #54)
-            val keyCodes = parseKeyCodes(block)
+            val keyCodes = parseKeyCodes(block, kernelWordBits)
             val isPlainJoystick = keyCodes.any { it in 0x120..0x12f } && keyCodes.none { it in 0x130..0x13e }
 
             val isGamepad = isPlainJoystick ||
@@ -969,15 +989,6 @@ class LinuxInputReader(
         if (downNow != prevDown) {
             if (downNow) engine.onRawButtonDown("DPAD_DOWN")
             else engine.onRawButtonUp("DPAD_DOWN")
-        }
-    }
-
-    private fun isKernel64Bit(): Boolean {
-        return try {
-            val arch = System.getProperty("os.arch") ?: ""
-            arch.contains("64") || android.os.Process.is64Bit()
-        } catch (e: Exception) {
-            true
         }
     }
 }

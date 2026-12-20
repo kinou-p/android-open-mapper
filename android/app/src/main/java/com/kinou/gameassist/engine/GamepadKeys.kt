@@ -20,8 +20,13 @@ object GamepadKeys {
 
     fun buttonName(event: KeyEvent): String? = keyCodeToButtonName(event.keyCode, isPlainJoystick(event.device))
 
-    // hasKeys asks the system server: once per device, not on every press
+    // hasKeys asks the system server, which can be slow: GamepadDetector classifies each pad when it
+    // connects, so a press only reads this map. Rewritten on each connection, so a reused id is reclassified.
     private val plainJoysticks = ConcurrentHashMap<Int, Boolean>()
+
+    fun rememberDevice(deviceId: Int, hasButtonA: Boolean) {
+        plainJoysticks[deviceId] = !hasButtonA
+    }
 
     /** A pad with no A button: Android reads it through Generic.kl, so its numbered buttons are its face buttons. */
     fun isPlainJoystick(device: InputDevice?): Boolean =

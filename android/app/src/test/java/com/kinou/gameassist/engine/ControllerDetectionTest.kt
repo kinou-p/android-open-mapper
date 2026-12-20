@@ -151,6 +151,33 @@ class ControllerDetectionTest {
         assertEquals((0x0120..0x012b).toSet(), LinuxInputReader.parseKeyCodes(block))
     }
 
+    // The same cheap pad in /proc/bus/input/devices, when `getevent -p` gives nothing
+    private fun procBlock(keyBitmask: String) = """
+        I: Bus=0003 Vendor=0079 Product=0006 Version=0110
+        N: Name="USB Device 0079:0006"
+        H: Handlers=event9 js0
+        B: EV=1b
+        B: KEY=$keyBitmask
+        B: ABS=30027
+    """.trimIndent()
+
+    @Test
+    fun aCheapUsbJoystickFromTheProcFileReadsItsRightStickOnZAndRz() {
+        val info = LinuxInputReader.parseGamepadNodeInfo(procBlock("fff00000000 0 0 0 0"))
+
+        assertEquals("/dev/input/event9", info!!.nodePath)
+        assertEquals(ControllerLayoutType.GENERIC_BLUETOOTH, info.layoutType)
+    }
+
+    @Test
+    fun theProcKeyBitmaskIsReadInKernelLongs() {
+        assertEquals((0x0120..0x012b).toSet(), LinuxInputReader.parseKeyCodes(procBlock("fff00000000 0 0 0 0"), 64))
+        assertEquals((0x0120..0x012b).toSet(), LinuxInputReader.parseKeyCodes(procBlock("fff 0 0 0 0 0 0 0 0 0"), 32))
+        // An Xbox pad: BTN_SOUTH .. BTN_THUMBR
+        assertEquals(setOf(0x130, 0x131, 0x133, 0x134, 0x136, 0x137, 0x13a, 0x13b, 0x13c, 0x13d, 0x13e),
+            LinuxInputReader.parseKeyCodes(procBlock("7cdb000000000000 0 0 0 0"), 64))
+    }
+
     @Test
     fun aPadWithGamepadButtonsKeepsItsLayoutEvenWithJoystickCodes() {
         // Some pads list both ranges; BTN_SOUTH means they are real gamepads with their own layout
