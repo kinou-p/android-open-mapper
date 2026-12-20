@@ -33,6 +33,17 @@ class LinuxInputReader(
         private const val ABS_BRAKE = 0x0a
 
         private val ABS_CODE_REGEX = Regex("""\b([0-9a-fA-F]{4})\s*:\s*value""")
+        private val KEY_CODE_REGEX = Regex("""\b([0-9a-fA-F]{4})\b""")
+        private val NEXT_EVENT_TYPE = Regex("""[A-Z]+ \(00[0-9a-fA-F]{2}\):|input props""")
+
+        /**
+         * KEY codes listed by `getevent -p` for one device, e.g. `KEY (0001): 0120  0121  0122`.
+         * Empty for `/proc/bus/input/devices` blocks, which only carry a bitmask.
+         */
+        internal fun parseKeyCodes(block: String): Set<Int> {
+            val keySection = block.substringAfter("KEY (0001):", missingDelimiterValue = "").split(NEXT_EVENT_TYPE)[0]
+            return KEY_CODE_REGEX.findAll(keySection).mapNotNull { it.groupValues[1].toIntOrNull(16) }.toSet()
+        }
 
         /**
          * ABS axis codes listed by `getevent -p` for one device, e.g. `0005  : value 128, min 0, max 255`.
@@ -410,7 +421,13 @@ class LinuxInputReader(
 
             if (isVirtualOrInternal) return null
 
-            val isGamepad = block.contains("gamepad", ignoreCase = true) ||
+            // Cheap no-brand USB pads are plain HID joysticks: buttons from BTN_TRIGGER (0x120) instead of
+            // BTN_SOUTH (0x130), and the right stick on ABS_Z / ABS_RZ like a standard HID pad (issue #54)
+            val keyCodes = parseKeyCodes(block)
+            val isPlainJoystick = keyCodes.any { it in 0x120..0x12f } && keyCodes.none { it in 0x130..0x13e }
+
+            val isGamepad = isPlainJoystick ||
+                            block.contains("gamepad", ignoreCase = true) ||
                             block.contains("controller", ignoreCase = true) ||
                             block.contains("joystick", ignoreCase = true) ||
                             block.contains("joypad", ignoreCase = true) ||
@@ -507,7 +524,7 @@ class LinuxInputReader(
                 isXbox && !isBluetooth -> ControllerLayoutType.XBOX_WIRED_USB
                 isBluetooth -> ControllerLayoutType.GENERIC_BLUETOOTH
                 // GENERIC_BLUETOOTH already maps ABS_Z / ABS_RZ to the right stick and GAS / BRAKE to the triggers
-                hasRightStickOnZRz -> ControllerLayoutType.GENERIC_BLUETOOTH
+                hasRightStickOnZRz || isPlainJoystick -> ControllerLayoutType.GENERIC_BLUETOOTH
                 hasAbsGasOrBrake -> ControllerLayoutType.GENERIC_USB
                 else -> ControllerLayoutType.XBOX_WIRED_USB
             }

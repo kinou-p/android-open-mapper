@@ -11,7 +11,6 @@ import com.kinou.gameassist.R
 import com.kinou.gameassist.e2e.input.VirtualGamepad.Companion.BTN_EAST
 import com.kinou.gameassist.e2e.input.VirtualGamepad.Companion.BTN_SOUTH
 import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,18 +23,19 @@ class GamepadTesterE2eTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private lateinit var pad: VirtualGamepad
 
-    @Before
-    fun plugAndOpenTheTester() {
-        pad = VirtualGamepad(VirtualGamepad.Model.XBOX)
+    private var pad: VirtualGamepad? = null
+
+    private fun plugAndOpenTheTester(model: VirtualGamepad.Model = VirtualGamepad.Model.XBOX): VirtualGamepad {
+        val plugged = VirtualGamepad(model).also { pad = it }
         rule.onAllNodesWithText(context.getString(R.string.nav_diagnostic)).onFirst().performClick()
         rule.waitForIdle()
+        return plugged
     }
 
     @After
     fun unplug() {
-        pad.close()
+        pad?.close()
     }
 
     private fun waitForText(text: String) = rule.waitUntil(10_000) {
@@ -44,6 +44,7 @@ class GamepadTesterE2eTest {
 
     @Test
     fun heldButtonsAreShownTogetherThenTheLastOneIsRemembered() {
+        val pad = plugAndOpenTheTester()
         pad.press(BTN_SOUTH)
         pad.press(BTN_EAST)
         waitForText("A + B")
@@ -55,9 +56,21 @@ class GamepadTesterE2eTest {
 
     @Test
     fun bothTriggersAreShown() {
+        val pad = plugAndOpenTheTester()
         pad.leftTrigger(true)
         pad.rightTrigger(true)
 
         waitForText("L2 + R2")
+    }
+
+    @Test
+    fun aCheapUsbJoystickShowsItsButtonsByName() {
+        // Android only gives it numbered buttons (Generic.kl): button 3 is Cross / A, button 2 Circle / B (issue #54)
+        val pad = plugAndOpenTheTester(VirtualGamepad.Model.USB_JOYSTICK)
+
+        pad.press(VirtualGamepad.JOYSTICK_BUTTONS[2])
+        pad.press(VirtualGamepad.JOYSTICK_BUTTONS[1])
+
+        waitForText("A + B")
     }
 }

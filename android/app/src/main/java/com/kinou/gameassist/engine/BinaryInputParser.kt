@@ -30,6 +30,9 @@ object BinaryInputParser {
     const val EV_REL = 0x0002
     const val EV_ABS = 0x0003
 
+    /** BTN_TRIGGER: first button of a plain HID joystick */
+    private const val BTN_JOYSTICK_FIRST = 0x0120
+
     /**
      * Mutable reusable container for parsed event data to avoid GC allocations.
      */
@@ -328,6 +331,11 @@ object BinaryInputParser {
                     0x013e -> return "BUTTON_THUMBR"  // R3 / RS
                 }
             }
+        }
+
+        // Plain HID joysticks (cheap no-brand USB pads): BTN_TRIGGER .. BTN_BASE6, numbered like Android's Generic.kl
+        if (code in BTN_JOYSTICK_FIRST until BTN_JOYSTICK_FIRST + GamepadKeys.JOYSTICK_BUTTONS.size) {
+            return GamepadKeys.JOYSTICK_BUTTONS[code - BTN_JOYSTICK_FIRST]
         }
 
         // Common D-Pad, Paddle & Trigger Happy mappings

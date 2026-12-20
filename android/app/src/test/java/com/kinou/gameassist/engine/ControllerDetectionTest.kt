@@ -112,6 +112,71 @@ class ControllerDetectionTest {
         assertEquals("a Bluetooth DualShock without ranges reads 8-bit sticks", StickRangeMode.UNSIGNED_8BIT, info.stickRange)
     }
 
+    // A cheap no-brand USB pad (DragonRise 0079:0006): 12 buttons from BTN_TRIGGER, sticks on X / Y and Z / RZ
+    private val plainJoystickKeys = "0120  0121  0122  0123  0124  0125  0126  0127\n                0128  0129  012a  012b"
+    private val plainJoystickAxes = listOf(
+        axis("0000", 0, 255), axis("0001", 0, 255), axis("0002", 0, 255), axis("0005", 0, 255),
+        axis("0010", -1, 1), axis("0011", -1, 1)
+    )
+
+    @Test
+    fun aCheapUsbJoystickReadsItsRightStickOnZAndRz() {
+        val info = LinuxInputReader.parseGamepadNodeInfo(
+            geteventBlock("/dev/input/event9", "DragonRise Inc.   Generic   USB  Joystick  ", plainJoystickKeys, plainJoystickAxes)
+        )
+
+        assertNotNull(info)
+        // Not the Xbox layout, which would read Z / RZ as the triggers
+        assertEquals(ControllerLayoutType.GENERIC_BLUETOOTH, info!!.layoutType)
+        assertEquals(StickRangeMode.UNSIGNED_8BIT, info.stickRange)
+        assertEquals(AxisTarget.RIGHT_X, LinuxInputReader.axisTarget(info.layoutType, 0x0002))
+        assertEquals(AxisTarget.RIGHT_Y, LinuxInputReader.axisTarget(info.layoutType, 0x0005))
+        assertEquals(AxisTarget.HAT_X, LinuxInputReader.axisTarget(info.layoutType, 0x0010))
+    }
+
+    @Test
+    fun aJoystickWhoseNameSaysNothingIsStillAController() {
+        val info = LinuxInputReader.parseGamepadNodeInfo(
+            geteventBlock("/dev/input/event9", "USB Device 0079:0006", plainJoystickKeys, plainJoystickAxes)
+        )
+
+        assertNotNull("its BTN_TRIGGER buttons make it a controller", info)
+        assertEquals(ControllerLayoutType.GENERIC_BLUETOOTH, info!!.layoutType)
+    }
+
+    @Test
+    fun theKeyCodesStopAtTheNextEventType() {
+        val block = geteventBlock("/dev/input/event9", "USB Joystick", plainJoystickKeys, plainJoystickAxes)
+
+        assertEquals((0x0120..0x012b).toSet(), LinuxInputReader.parseKeyCodes(block))
+    }
+
+    @Test
+    fun aPadWithGamepadButtonsKeepsItsLayoutEvenWithJoystickCodes() {
+        // Some pads list both ranges; BTN_SOUTH means they are real gamepads with their own layout
+        val info = LinuxInputReader.parseGamepadNodeInfo(
+            geteventBlock(
+                "/dev/input/event3", "Generic X-Box pad", "0120  " + gamepadKeys,
+                listOf(axis("0000", -32768, 32767), axis("0001", -32768, 32767), axis("0002", 0, 255),
+                    axis("0003", -32768, 32767), axis("0004", -32768, 32767), axis("0005", 0, 255))
+            )
+        )
+
+        assertEquals(ControllerLayoutType.XBOX_WIRED_USB, info!!.layoutType)
+    }
+
+    @Test
+    fun plainJoystickButtonsAreNumberedLikeAPcPadOnEveryLayout() {
+        val expected = listOf(
+            "BUTTON_Y", "BUTTON_B", "BUTTON_A", "BUTTON_X", "BUTTON_L1", "BUTTON_R1",
+            "BUTTON_L2", "BUTTON_R2", "BUTTON_SELECT", "BUTTON_START", "BUTTON_THUMBL", "BUTTON_THUMBR"
+        )
+        ControllerLayoutType.values().forEach { layout ->
+            assertEquals("$layout", expected, (0x0120..0x012b).map { BinaryInputParser.evKeyToButtonName(it, layout) })
+            assertNull("$layout", BinaryInputParser.evKeyToButtonName(0x012c, layout))
+        }
+    }
+
     @Test
     fun devicesThatAreNotControllersAreIgnored() {
         val notPads = listOf(

@@ -11,7 +11,10 @@ import com.kinou.gameassist.e2e.waitFor
 class VirtualGamepad(val model: Model) : AutoCloseable {
 
     /** How the pad introduces itself, which decides the button layout and stick range OpenMapper picks. */
-    enum class Model(val deviceName: String, val vid: Int, val pid: Int, val bus: String, val stickMin: Int, val stickMax: Int, val triggerMax: Int) {
+    enum class Model(
+        val deviceName: String, val vid: Int, val pid: Int, val bus: String, val stickMin: Int, val stickMax: Int, val triggerMax: Int,
+        val plainJoystick: Boolean = false
+    ) {
         /** Xbox 360 over USB: sticks -32768..32767, triggers 0..255 on ABS_Z / ABS_RZ. */
         XBOX("OM Test Xbox 360 Controller", 0x045e, 0x028e, "usb", -32768, 32767, 255),
 
@@ -19,13 +22,21 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
         XBOX_ONE("OM Test Xbox One Controller", 0x045e, 0x02ea, "usb", -32768, 32767, 1023),
 
         /** DualShock 4 on the hid-sony driver: sticks 0..255, right stick on ABS_RX / ABS_RY. */
-        PLAYSTATION("OM Test Wireless Controller", 0x054c, 0x09cc, "bluetooth", 0, 255, 255)
+        PLAYSTATION("OM Test Wireless Controller", 0x054c, 0x09cc, "bluetooth", 0, 255, 255),
+
+        /**
+         * A cheap no-brand USB pad (DragonRise 0079:0006), a plain HID joystick: 12 buttons from
+         * BTN_TRIGGER, sticks 0..255 with the right one on ABS_Z / ABS_RZ, no analog triggers.
+         */
+        USB_JOYSTICK("OM Test USB Device", 0x0079, 0x0006, "usb", 0, 255, 0, plainJoystick = true)
     }
 
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
     private val pipes = automation.executeShellCommandRw("uinput -")
     private val toPad = ParcelFileDescriptor.AutoCloseOutputStream(pipes[1])
     private val stickCenter = (model.stickMin + model.stickMax + 1) / 2
+    private val rightStickX = if (model.plainJoystick) ABS_Z else ABS_RX
+    private val rightStickY = if (model.plainJoystick) ABS_RZ else ABS_RY
 
     /** The kernel event node, e.g. /dev/input/event12. */
     val node: String
@@ -55,16 +66,17 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
     }
 
     private fun registerCommand(): String {
-        val sticks = listOf(ABS_X, ABS_Y, ABS_RX, ABS_RY).map { Triple(it, model.stickMin, model.stickMax) }
-        val triggers = listOf(ABS_Z, ABS_RZ).map { Triple(it, 0, model.triggerMax) }
+        val sticks = listOf(ABS_X, ABS_Y, rightStickX, rightStickY).map { Triple(it, model.stickMin, model.stickMax) }
+        val triggers = if (model.plainJoystick) emptyList() else listOf(ABS_Z, ABS_RZ).map { Triple(it, 0, model.triggerMax) }
         val hat = listOf(ABS_HAT0X, ABS_HAT0Y).map { Triple(it, -1, 1) }
         val axes = sticks + triggers + hat
+        val buttons = if (model.plainJoystick) JOYSTICK_BUTTONS else BUTTONS
         val absInfo = axes.joinToString(",") { (code, min, max) ->
-            val value = if (code in STICKS) stickCenter else 0
+            val value = if (sticks.any { it.first == code }) stickCenter else 0
             """{"code":$code,"info":{"value":$value,"minimum":$min,"maximum":$max,"fuzz":0,"flat":0,"resolution":0}}"""
         }
         return """{"id":1,"command":"register","name":"${model.deviceName}","vid":${model.vid},"pid":${model.pid},"bus":"${model.bus}",""" +
-            """"configuration":[{"type":100,"data":[$EV_KEY,$EV_ABS]},{"type":101,"data":[${BUTTONS.joinToString(",")}]},""" +
+            """"configuration":[{"type":100,"data":[$EV_KEY,$EV_ABS]},{"type":101,"data":[${buttons.joinToString(",")}]},""" +
             """{"type":103,"data":[${axes.joinToString(",") { it.first.toString() }}]}],"abs_info":[$absInfo]}"""
     }
 
@@ -88,7 +100,7 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
     /** -1..1 on each axis, up is negative y. */
     fun leftStick(x: Float, y: Float) = stick(ABS_X, ABS_Y, x, y)
 
-    fun rightStick(x: Float, y: Float) = stick(ABS_RX, ABS_RY, x, y)
+    fun rightStick(x: Float, y: Float) = stick(rightStickX, rightStickY, x, y)
 
     private fun stick(xCode: Int, yCode: Int, x: Float, y: Float) =
         inject(EV_ABS, xCode, stickValue(x), EV_ABS, yCode, stickValue(y))
@@ -136,6 +148,9 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
 
         // No BTN_MODE: Android would treat the guide button as Home and leave the game
         private val BUTTONS = listOf(BTN_SOUTH, BTN_EAST, BTN_NORTH, BTN_WEST, BTN_TL, BTN_TR, BTN_SELECT, BTN_START, BTN_THUMBL, BTN_THUMBR)
-        private val STICKS = setOf(ABS_X, ABS_Y, ABS_RX, ABS_RY)
+
+        /** Buttons 1 to 12 of a plain joystick: BTN_TRIGGER (0x120) .. BTN_BASE6 */
+        const val BTN_JOYSTICK_1 = 288
+        val JOYSTICK_BUTTONS = (BTN_JOYSTICK_1 until BTN_JOYSTICK_1 + 12).toList()
     }
 }
