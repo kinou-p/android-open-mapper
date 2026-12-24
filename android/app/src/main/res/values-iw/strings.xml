@@ -378,7 +378,10 @@
     <string name="overlay_role_aim_badge">🕹️ כיוון</string>
     <string name="overlay_mode_rapid_badge">מהיר ⚡</string>
     <string name="overlay_mode_hold_badge">החזק</string>
-    <string name="overlay_mode_tap_badge">הקשה</string>
+    <string name="overlay_mode_tap_badge">הקשה 1×</string>
+    <string name="overlay_mode_hold_menu">החזק · האצבע עוקבת אחרי הכפתור</string>
+    <string name="overlay_mode_tap_menu">הקשה 1× · נגיעה קצרה אחת, גם אם מחזיקים</string>
+    <string name="overlay_mode_rapid_menu">מהיר ⚡ · מקיש שוב ושוב כל עוד מחזיקים</string>
     <string name="overlay_strafe_on">⚡ תנועה לצדדים: פעיל</string>
     <string name="overlay_strafe_off">⚡ תנועה לצדדים: כבוי</string>
     <string name="overlay_recoil_on">🎯 רתע: פעיל</string>

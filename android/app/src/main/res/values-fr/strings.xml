@@ -404,7 +404,10 @@
     <string name="overlay_role_aim_badge">🕹️ VISER</string>
     <string name="overlay_mode_rapid_badge">RAPID ⚡</string>
     <string name="overlay_mode_hold_badge">MAINT</string>
-    <string name="overlay_mode_tap_badge">APPUI</string>
+    <string name="overlay_mode_tap_badge">1× APPUI</string>
+    <string name="overlay_mode_hold_menu">MAINT · le doigt suit le bouton</string>
+    <string name="overlay_mode_tap_menu">1× APPUI · un appui bref, même s\'il est maintenu</string>
+    <string name="overlay_mode_rapid_menu">RAPID ⚡ · appuie encore et encore tant qu\'il est maintenu</string>
     <string name="overlay_strafe_on">⚡ Strafe: ON</string>
     <string name="overlay_strafe_off">⚡ Strafe: OFF</string>
     <string name="overlay_recoil_on">🎯 Recul: ON</string>
