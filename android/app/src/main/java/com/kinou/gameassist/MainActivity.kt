@@ -513,12 +513,7 @@ class MainActivity : AppCompatActivity() {
             pendingLx = event.getAxisValue(MotionEvent.AXIS_X)
             pendingLy = event.getAxisValue(MotionEvent.AXIS_Y)
 
-            var rx = event.getAxisValue(MotionEvent.AXIS_Z)
-            var ry = event.getAxisValue(MotionEvent.AXIS_RZ)
-            if (rx == 0.0f && ry == 0.0f) {
-                rx = event.getAxisValue(MotionEvent.AXIS_RX)
-                ry = event.getAxisValue(MotionEvent.AXIS_RY)
-            }
+            val (rx, ry) = GamepadKeys.rightStick(event)
             pendingRx = rx
             pendingRy = ry
 

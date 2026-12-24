@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,7 @@ import com.kinou.gameassist.engine.HapticManager
 import com.kinou.gameassist.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -1210,7 +1214,11 @@ fun StickVisualizer(title: String, x: Float, y: Float, deadzone: Float = 0.08f, 
                 .size(130.dp)
                 .clip(CircleShape)
                 .background(DarkSurface)
-                .border(2.dp, DarkCardBorder, CircleShape),
+                .border(2.dp, DarkCardBorder, CircleShape)
+                .semantics {
+                    contentDescription = title
+                    stateDescription = String.format(Locale.US, "%.2f, %.2f", x, y)
+                },
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {

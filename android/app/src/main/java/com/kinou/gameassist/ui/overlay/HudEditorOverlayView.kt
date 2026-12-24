@@ -1790,8 +1790,7 @@ class HudEditorOverlayView(
         liveLsX = if (abs(rawLsX) > 0.08f) rawLsX else 0f
         liveLsY = if (abs(rawLsY) > 0.08f) rawLsY else 0f
 
-        val rawRsX = if (event.getAxisValue(MotionEvent.AXIS_Z) != 0f) event.getAxisValue(MotionEvent.AXIS_Z) else event.getAxisValue(MotionEvent.AXIS_RX)
-        val rawRsY = if (event.getAxisValue(MotionEvent.AXIS_RZ) != 0f) event.getAxisValue(MotionEvent.AXIS_RZ) else event.getAxisValue(MotionEvent.AXIS_RY)
+        val (rawRsX, rawRsY) = GamepadKeys.rightStick(event)
         liveRsX = if (abs(rawRsX) > 0.08f) rawRsX else 0f
         liveRsY = if (abs(rawRsY) > 0.08f) rawRsY else 0f
 

@@ -2,6 +2,7 @@ package com.kinou.gameassist.engine
 
 import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import java.util.concurrent.ConcurrentHashMap
 
 /** Controller button names from Android key events, shared by the engine, the HUD editor and the tester. */
@@ -49,6 +50,19 @@ object GamepadKeys {
     /** A pad with no A button: Android reads it through Generic.kl, so its numbered buttons are its face buttons. */
     fun isPlainJoystick(device: InputDevice?): Boolean =
         device != null && plainJoysticks.getOrPut(device.id) { !device.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0] }
+
+    /** Right stick X and Y of an Android motion event, the same as the raw reader gives in game. */
+    fun rightStick(event: MotionEvent): Pair<Float, Float> = rightStick(isPlainJoystick(event.device), event::getAxisValue)
+
+    /**
+     * Most pads put the right stick on AXIS_Z / AXIS_RZ (some on AXIS_RX / AXIS_RY); a plain joystick
+     * has it the other way round, X on AXIS_RZ and Y on AXIS_Z (DragonRise order, issue #54).
+     */
+    fun rightStick(plainJoystick: Boolean, axis: (Int) -> Float): Pair<Float, Float> {
+        val x = axis(if (plainJoystick) MotionEvent.AXIS_RZ else MotionEvent.AXIS_Z)
+        val y = axis(if (plainJoystick) MotionEvent.AXIS_Z else MotionEvent.AXIS_RZ)
+        return if (x == 0f && y == 0f) axis(MotionEvent.AXIS_RX) to axis(MotionEvent.AXIS_RY) else x to y
+    }
 
     /** On a [plainJoystick], KEYCODE_BUTTON_1.. are its [JOYSTICK_BUTTONS]; on other pads they are back paddles. */
     fun keyCodeToButtonName(keyCode: Int, plainJoystick: Boolean = false): String? {
