@@ -157,6 +157,11 @@ class OverlayService : LifecycleService() {
             }
             showHotSwitchToast(message)
         }
+        engine.onPs5ModeFailed = {
+            mainHandler.post {
+                android.widget.Toast.makeText(applicationContext, getString(R.string.ps5_controller_mode_failed), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
         engine.onCursorModeChanged = { on ->
             mainHandler.post { if (on) showCursorOverlay() else hideCursorOverlay() }
         }

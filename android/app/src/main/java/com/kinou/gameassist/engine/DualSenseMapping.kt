@@ -73,8 +73,18 @@ object DualSenseMapping {
     )
     private val STICKS = listOf(ABS_X, ABS_Y, ABS_RX, ABS_RY)
 
+    /**
+     * In PS5 controller mode a real PlayStation pad (DualSense, DualSense Edge, DualShock 4...) is
+     * never grabbed, read or mapped: apps like Remote Play see it directly.
+     */
+    fun passesThrough(vendorId: Int?, ps5Mode: Boolean): Boolean = ps5Mode && vendorId == VENDOR_ID
+
+    /** The virtual DualSense is only needed for a connected pad that isn't already a PlayStation one. */
+    fun needsVirtualPad(gamepadVendorIds: Collection<Int>): Boolean = gamepadVendorIds.any { it != VENDOR_ID }
+
     /** -1..1 (up and left negative) to the DualSense 0..255, centre 128. Inverse of the reader's 8-bit normalization. */
     fun stickValue(v: Float): Int {
+        if (v.isNaN()) return STICK_CENTER // roundToInt would throw, every frame
         val c = v.coerceIn(-1f, 1f)
         return STICK_CENTER + if (c > 0f) (c * 127f).roundToInt() else (c * 128f).roundToInt()
     }

@@ -94,6 +94,7 @@ class DualSenseMappingTest {
         assertEquals(192, DualSenseMapping.stickValue(0.5f)) // 128 + 63.5 rounded
         assertEquals("clamped", 0, DualSenseMapping.stickValue(-3f))
         assertEquals("clamped", 255, DualSenseMapping.stickValue(3f))
+        assertEquals("NaN must not throw every frame", 128, DualSenseMapping.stickValue(Float.NaN))
     }
 
     @Test
@@ -182,14 +183,54 @@ class DualSenseMappingTest {
     }
 
     @Test
+    fun aRealPlayStationPadIsLeftAloneInPs5Mode() {
+        // DualSense, DualSense Edge, DualShock 4: whatever the product, Sony's vendor id decides
+        assertTrue(DualSenseMapping.passesThrough(0x054c, ps5Mode = true))
+        assertFalse("mode off: read and mapped as usual", DualSenseMapping.passesThrough(0x054c, ps5Mode = false))
+        assertFalse("Xbox", DualSenseMapping.passesThrough(0x045e, ps5Mode = true))
+        assertFalse("unknown vendor", DualSenseMapping.passesThrough(null, ps5Mode = true))
+    }
+
+    @Test
+    fun theVirtualPadIsOnlyNeededForANonPlayStationPad() {
+        assertFalse("a real DualSense alone", DualSenseMapping.needsVirtualPad(listOf(0x054c)))
+        assertFalse("no controller", DualSenseMapping.needsVirtualPad(emptyList()))
+        assertTrue("an Xbox pad", DualSenseMapping.needsVirtualPad(listOf(0x045e)))
+        assertTrue("an Xbox pad next to a DualSense", DualSenseMapping.needsVirtualPad(listOf(0x054c, 0x045e)))
+    }
+
+    @Test
+    fun theReaderKnowsEachPadsVendor() {
+        val getevent = """add device 3: /dev/input/event5
+  bus:      0003
+  vendor    054c
+  product   0ce6
+  version   8111
+  name:     "Sony Interactive Entertainment DualSense Wireless Controller"
+  location: "usb-xhci-hcd.0-1/input3"
+  events:
+    KEY (0001): 0130  0131  0133  0134
+"""
+        assertEquals(0x054c, LinuxInputReader.parseGamepadNodeInfo(getevent)!!.vendorId)
+        val proc = """I: Bus=0003 Vendor=045e Product=02ea Version=0301
+N: Name="Microsoft X-Box One S pad"
+H: Handlers=event7 js0
+B: EV=1b
+"""
+        assertEquals(0x045e, LinuxInputReader.parseGamepadNodeInfo(proc)!!.vendorId)
+    }
+
+    @Test
     fun theModeIsOffByDefaultSavedInTheProfileAndTakesTheController() {
         assertFalse(GameSettings().ps5ControllerMode)
         val json = Json { encodeDefaults = true }
         val saved = json.encodeToString(GameSettings.serializer(), GameSettings(ps5ControllerMode = true))
         assertTrue(json.decodeFromString(GameSettings.serializer(), saved).ps5ControllerMode)
 
-        assertTrue("the game must not also get the real pad", GamepadEngine.exclusiveWanted(setting = false, ps5Mode = true, suspended = false))
-        assertFalse("HUD editor open", GamepadEngine.exclusiveWanted(setting = false, ps5Mode = true, suspended = true))
-        assertFalse(GamepadEngine.exclusiveWanted(setting = false, ps5Mode = false, suspended = false))
+        assertTrue("pad plugged: the game must not also get the real pad", GamepadEngine.exclusiveWanted(setting = false, ps5PadPlugged = true, suspended = false))
+        assertFalse("setting on but no virtual pad: touches, real pad left to the game", GamepadEngine.exclusiveWanted(setting = false, ps5PadPlugged = false, suspended = false))
+        assertTrue("the user's own grab still applies", GamepadEngine.exclusiveWanted(setting = true, ps5PadPlugged = false, suspended = false))
+        assertFalse("HUD editor open", GamepadEngine.exclusiveWanted(setting = false, ps5PadPlugged = true, suspended = true))
+        assertFalse(GamepadEngine.exclusiveWanted(setting = false, ps5PadPlugged = false, suspended = false))
     }
 }

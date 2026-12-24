@@ -97,6 +97,7 @@
     <string name="exclusive_controller_desc">למשחקים שקוראים גם בעצמם את הבקר (מצלמה הפוכה, קלט כפול). בזמן המיפוי רק OpenMapper מקבל את הבקר והמשחק רואה רק נגיעות. השאירו כבוי למשחקים אחרים. כשהאפשרות פעילה, מסך בדיקת הבקר של האפליקציה לא רואה את הבקר.</string>
     <string name="ps5_controller_mode_title">🎮 מצב בקר PS5 (ניסיון)</string>
     <string name="ps5_controller_mode_desc">גרסת ניסיון. בזמן המיפוי OpenMapper לוקח את הבקר ומשדר אותו כבקר DualSense וירטואלי של PS5 במקום לגעת במסך, כך שאפליקציות כמו PS Remote Play רואות בקר PlayStation אמיתי ומסתירות את הכפתורים שלהן על המסך. כפתורי הפרופיל לא בשימוש כשהאפשרות פעילה.</string>
+    <string name="ps5_controller_mode_failed">מצב בקר PS5: לא ניתן היה ליצור את ה-DualSense הווירטואלי או שהוא הפסיק לעבוד. חוזרים למיפוי הרגיל.</string>
     <string name="tab_buttons_title">🎮 מקשים</string>
     <string name="tab_haptic_title">📳 משוב רטט (Haptic)</string>
     <string name="profile_copied_toast">הפרופיל הועתק ללוח הגזירים!</string>
