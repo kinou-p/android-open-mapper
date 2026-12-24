@@ -381,6 +381,8 @@
     <string name="overlay_mode_tap_badge">הקשה</string>
     <string name="overlay_strafe_on">⚡ תנועה לצדדים: פעיל</string>
     <string name="overlay_strafe_off">⚡ תנועה לצדדים: כבוי</string>
+    <string name="overlay_drag_on">✋ גרירה חופשית: פעיל</string>
+    <string name="overlay_drag_off">✋ גרירה חופשית: כבוי</string>
     <string name="overlay_recoil_on">🎯 רתע: פעיל</string>
     <string name="overlay_recoil_off">🎯 רתע: כבוי</string>
     <string name="overlay_role_fire_label">🔥 ירי</string>

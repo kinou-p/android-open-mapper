@@ -409,6 +409,8 @@
     <string name="overlay_mode_tap_badge">TOQUE</string>
     <string name="overlay_strafe_on">⚡ Strafe: ON</string>
     <string name="overlay_strafe_off">⚡ Strafe: OFF</string>
+    <string name="overlay_drag_on">✋ Arrastre libre: ON</string>
+    <string name="overlay_drag_off">✋ Arrastre libre: OFF</string>
     <string name="overlay_recoil_on">🎯 Retroceso: ON</string>
     <string name="overlay_recoil_off">🎯 Retroceso: OFF</string>
     <string name="overlay_role_fire_label">🔥 Disparo</string>
