@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import com.kinou.gameassist.data.model.ButtonConfig
 import com.kinou.gameassist.data.model.ButtonMode
 import com.kinou.gameassist.data.model.ButtonRole
+import com.kinou.gameassist.data.model.MovementMode
 import com.kinou.gameassist.data.model.CameraConfig
 import com.kinou.gameassist.data.model.GameProfile
 import kotlinx.serialization.encodeToString
@@ -163,8 +164,9 @@ class ProfileStorageTest {
             listOf("\"normal\"", "\"fire\"", "\"reload\"", "\"ads\"", "\"toggle_recoil\"", "\"toggle_strafe\"", "\"switch_profile\"", "\"aim_joystick\""),
             ButtonRole.values().map { json.encodeToString(it) }
         )
+        assertEquals(listOf("\"joystick\"", "\"drag\""), MovementMode.values().map { json.encodeToString(it) })
         val saved = json.encodeToString(sample())
-        listOf("\"id\"", "\"name\"", "\"description\"", "\"package_name\"", "\"joystick\"", "\"camera\"", "\"buttons\"", "\"settings\"", "\"custom_screenshot_path\"", "\"gamepad_button\"", "\"rapid_fire_rate_hz\"").forEach {
+        listOf("\"id\"", "\"name\"", "\"description\"", "\"package_name\"", "\"joystick\"", "\"camera\"", "\"buttons\"", "\"settings\"", "\"custom_screenshot_path\"", "\"gamepad_button\"", "\"rapid_fire_rate_hz\"", "\"mode\"", "\"drag_speed\"").forEach {
             assertTrue("$it is saved", saved.contains(it))
         }
     }

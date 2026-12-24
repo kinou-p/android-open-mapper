@@ -409,6 +409,8 @@
     <string name="overlay_mode_tap_badge">TAP</string>
     <string name="overlay_strafe_on">⚡ Strafe: ON</string>
     <string name="overlay_strafe_off">⚡ Strafe: OFF</string>
+    <string name="overlay_drag_on">✋ Drag anywhere: ON</string>
+    <string name="overlay_drag_off">✋ Drag anywhere: OFF</string>
     <string name="overlay_recoil_on">🎯 Recoil: ON</string>
     <string name="overlay_recoil_off">🎯 Recoil: OFF</string>
     <string name="overlay_role_fire_label">🔥 Fire</string>

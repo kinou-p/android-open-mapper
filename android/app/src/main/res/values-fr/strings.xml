@@ -407,6 +407,8 @@
     <string name="overlay_mode_tap_badge">APPUI</string>
     <string name="overlay_strafe_on">⚡ Strafe: ON</string>
     <string name="overlay_strafe_off">⚡ Strafe: OFF</string>
+    <string name="overlay_drag_on">✋ Glisser partout: ON</string>
+    <string name="overlay_drag_off">✋ Glisser partout: OFF</string>
     <string name="overlay_recoil_on">🎯 Recul: ON</string>
     <string name="overlay_recoil_off">🎯 Recul: OFF</string>
     <string name="overlay_role_fire_label">🔥 Tir</string>
