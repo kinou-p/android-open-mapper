@@ -19,6 +19,24 @@ object GamepadKeys {
         "BUTTON_SELECT", "BUTTON_START", "BUTTON_THUMBL", "BUTTON_THUMBR"
     )
 
+    /** Android key layout (.kl) labels of the keys [keyCodeToButtonName] knows, e.g. "BUTTON_X" or "BUTTON_3". */
+    private val LABEL_KEYCODES: Map<String, Int> = mapOf(
+        "BUTTON_A" to KeyEvent.KEYCODE_BUTTON_A, "BUTTON_B" to KeyEvent.KEYCODE_BUTTON_B,
+        "BUTTON_X" to KeyEvent.KEYCODE_BUTTON_X, "BUTTON_Y" to KeyEvent.KEYCODE_BUTTON_Y,
+        "BUTTON_L1" to KeyEvent.KEYCODE_BUTTON_L1, "BUTTON_R1" to KeyEvent.KEYCODE_BUTTON_R1,
+        "BUTTON_L2" to KeyEvent.KEYCODE_BUTTON_L2, "BUTTON_R2" to KeyEvent.KEYCODE_BUTTON_R2,
+        "BUTTON_THUMBL" to KeyEvent.KEYCODE_BUTTON_THUMBL, "BUTTON_THUMBR" to KeyEvent.KEYCODE_BUTTON_THUMBR,
+        "BUTTON_START" to KeyEvent.KEYCODE_BUTTON_START, "BUTTON_SELECT" to KeyEvent.KEYCODE_BUTTON_SELECT,
+        "BUTTON_MODE" to KeyEvent.KEYCODE_BUTTON_MODE, "BUTTON_C" to KeyEvent.KEYCODE_BUTTON_C,
+        "BUTTON_Z" to KeyEvent.KEYCODE_BUTTON_Z,
+        "DPAD_UP" to KeyEvent.KEYCODE_DPAD_UP, "DPAD_DOWN" to KeyEvent.KEYCODE_DPAD_DOWN,
+        "DPAD_LEFT" to KeyEvent.KEYCODE_DPAD_LEFT, "DPAD_RIGHT" to KeyEvent.KEYCODE_DPAD_RIGHT
+    ) + (1..16).associate { "BUTTON_$it" to KeyEvent.KEYCODE_BUTTON_1 + it - 1 }
+
+    /** The name a key gets in Android key events when its .kl file labels it [label], so the raw reader agrees. */
+    fun labelToButtonName(label: String, plainJoystick: Boolean): String? =
+        LABEL_KEYCODES[label]?.let { keyCodeToButtonName(it, plainJoystick) }
+
     fun buttonName(event: KeyEvent): String? = keyCodeToButtonName(event.keyCode, isPlainJoystick(event.device))
 
     // hasKeys asks the system server, which can be slow: GamepadDetector classifies each pad when it

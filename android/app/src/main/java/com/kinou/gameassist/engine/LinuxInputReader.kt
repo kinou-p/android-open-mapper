@@ -38,6 +38,123 @@ class LinuxInputReader(
 
         private val PROC_KEY_BITMASK = Regex("""B: KEY=([0-9a-fA-F ]+)""")
 
+        /** Where Android looks for a device's key layout file, in its order. */
+        private val KEYLAYOUT_DIRS = listOf(
+            "/product/usr/keylayout", "/system_ext/usr/keylayout", "/odm/usr/keylayout",
+            "/vendor/usr/keylayout", "/system/usr/keylayout", "/data/system/devices/keylayout"
+        )
+
+        /**
+         * A plain joystick's own Android key layout file (e.g. Vendor_0079_Product_0011.kl), or null when
+         * Android uses Generic.kl for it, whose numbering [GamepadKeys.JOYSTICK_BUTTONS] follows. The
+         * shell cannot read the device ids in sysfs, so they come from `getevent -i`.
+         */
+        private fun readDeviceKeyLayout(nodePath: String): String? {
+            val ids = runShell(arrayOf("getevent", "-i", nodePath))?.let(::parseDeviceIds) ?: return null
+            val paths = keyLayoutCandidates(ids)
+            val script = "for f in ${paths.joinToString(" ")}; do [ -f \$f ] && { cat \$f; exit 0; }; done"
+            return runShell(arrayOf("sh", "-c", script))?.takeIf { it.isNotBlank() }
+        }
+
+        private fun runShell(cmd: Array<String>): String? {
+            val proc = spawnShizukuProcess(cmd) ?: return null
+            return try {
+                readProcessWithTimeout(proc)
+            } finally {
+                closeProcessQuietly(proc)
+            }
+        }
+
+        private val DEVICE_ID_REGEX = Regex("""^\s*(vendor|product|version)\s+([0-9a-fA-F]{4})\s*$""", RegexOption.MULTILINE)
+
+        private val DEVICE_NAME_REGEX = Regex("""^\s*name:\s*"(.*)"\s*$""", RegexOption.MULTILINE)
+        private val NOT_IN_FILE_NAME = Regex("""[^A-Za-z0-9_.-]""")
+
+        /** A device as `getevent -i` describes it, ids as lowercase hex like Android's file names. */
+        internal data class DeviceIds(val vendor: String, val product: String, val version: String, val name: String)
+
+        internal fun parseDeviceIds(text: String): DeviceIds? {
+            val ids = DEVICE_ID_REGEX.findAll(text).associate { it.groupValues[1] to it.groupValues[2].lowercase() }
+            val name = DEVICE_NAME_REGEX.find(text)?.groupValues?.get(1).orEmpty()
+            return DeviceIds(ids["vendor"] ?: return null, ids["product"] ?: return null, ids["version"] ?: "0000", name)
+        }
+
+        /**
+         * The key layout files Android tries for a device, in its order (InputDevice.cpp): with the version
+         * (unless 0), then without, when the ids are known; then the device name, with every character
+         * other than a letter, digit, '-', '_' or '.' turned into '_'. Quoted for the shell.
+         */
+        internal fun keyLayoutCandidates(ids: DeviceIds): List<String> {
+            val hasIds = ids.vendor != "0000" && ids.product != "0000"
+            val names = listOfNotNull(
+                "Vendor_${ids.vendor}_Product_${ids.product}_Version_${ids.version}".takeIf { hasIds && ids.version != "0000" },
+                "Vendor_${ids.vendor}_Product_${ids.product}".takeIf { hasIds },
+                ids.name.replace(NOT_IN_FILE_NAME, "_").takeIf { it.isNotEmpty() }
+            )
+            return names.flatMap { name -> KEYLAYOUT_DIRS.map { "'$it/$name.kl'" } }
+        }
+
+        /** A plain joystick that has its own key layout file names its buttons (and maybe its D-pad axes) from it. */
+        private fun withDeviceKeyLayout(info: GamepadNodeInfo): GamepadNodeInfo {
+            val layout = try {
+                readDeviceKeyLayout(info.nodePath)?.let(::parseKeyLayout)
+            } catch (_: Exception) {
+                null
+            } ?: return info
+            return info.copy(keyNames = keyNamesFrom(layout, info.keyCodes), hatAxes = hatAxesFrom(layout))
+        }
+
+        /** The `key` and `axis` lines of an Android key layout file: `key 288 BUTTON_X`, `axis 0x00 HAT_X`. */
+        internal class KeyLayout(val keys: Map<Int, String>, val axes: Map<Int, LayoutAxis>)
+
+        /** One `axis` line: `axis 0x01 HAT_Y`, or `axis 0x01 invert HAT_Y`. */
+        internal data class LayoutAxis(val name: String, val inverted: Boolean = false)
+
+        internal fun parseKeyLayout(text: String): KeyLayout {
+            fun code(s: String) = if (s.startsWith("0x")) s.substring(2).toIntOrNull(16) else s.toIntOrNull()
+            val keys = mutableMapOf<Int, String>()
+            val axes = mutableMapOf<Int, LayoutAxis>()
+            text.lineSequence().map { it.substringBefore('#').trim().split(Regex("""\s+""")) }.forEach { t ->
+                when {
+                    // `key usage 0x0c0067 ...` (HID usages) are not scan codes; `axis 0x05 split ...` is not handled
+                    t.size >= 3 && t[0] == "key" && t[1] != "usage" -> code(t[1])?.let { keys[it] = t[2] }
+                    t.size == 3 && t[0] == "axis" -> code(t[1])?.let { axes[it] = LayoutAxis(t[2]) }
+                    t.size == 4 && t[0] == "axis" && t[2] == "invert" -> code(t[1])?.let { axes[it] = LayoutAxis(t[3], inverted = true) }
+                }
+            }
+            return KeyLayout(keys, axes)
+        }
+
+        /**
+         * Button names for the scan codes of [layout], the same Android key events give: a pad whose
+         * buttons include none labelled BUTTON_A is a plain joystick for both (see [GamepadKeys.isPlainJoystick]).
+         * Null when it names none of the node's scan codes (e.g. only `key usage` lines): the default names stay.
+         */
+        internal fun keyNamesFrom(layout: KeyLayout, nodeKeyCodes: Set<Int>): Map<Int, String>? {
+            val plain = layout.keys.none { (code, label) -> label == "BUTTON_A" && code in nodeKeyCodes }
+            return layout.keys.mapNotNull { (code, label) -> GamepadKeys.labelToButtonName(label, plain)?.let { code to it } }.toMap()
+                .takeIf { names -> names.keys.any { it in nodeKeyCodes } }
+        }
+
+        /** Axes the layout turns into a D-pad, e.g. a SNES-style pad whose D-pad is ABS_X / ABS_Y. */
+        internal fun hatAxesFrom(layout: KeyLayout): Map<Int, LayoutAxis> =
+            layout.axes.filterValues { it.name == "HAT_X" || it.name == "HAT_Y" }
+
+        /**
+         * -1, 0 or 1 for a D-pad axis, from its own reported range (a real hat is -1..1, a stick-axis
+         * D-pad 0..255): the node-wide stick range would misread one or the other.
+         */
+        internal fun hatDirection(rawValue: Long, range: LongRange?, fallback: StickRangeMode, inverted: Boolean): Long {
+            val v = if (range != null && range.last > range.first) {
+                val center = (range.first + range.last) / 2.0
+                ((rawValue - center) / ((range.last - range.first) / 2.0)).toFloat()
+            } else {
+                BinaryInputParser.normalizeStick(rawValue, fallback)
+            }
+            val direction = if (v < -0.5f) -1L else if (v > 0.5f) 1L else 0L
+            return if (inverted) -direction else direction
+        }
+
         /**
          * KEY codes of one device: listed by `getevent -p` (`KEY (0001): 0120  0121  0122`), or the
          * `B: KEY=fff00000000 0 0 0 0` bitmask of `/proc/bus/input/devices`, written in kernel
@@ -415,7 +532,7 @@ class LinuxInputReader(
 
                     val kernelWordBits = if (isKernel64Bit()) 64 else 32
                     for (block in blocks) {
-                        val info = parseGamepadNodeInfo(block, kernelWordBits)
+                        val info = parseGamepadNodeInfo(block, kernelWordBits)?.let { if (it.plainJoystick) withDeviceKeyLayout(it) else it }
                         if (info != null && seenPaths.add(info.nodePath)) {
                             nodes.add(info)
                         }
@@ -577,7 +694,8 @@ class LinuxInputReader(
                 isBluetooth = isBluetooth,
                 absAxes = parseAbsAxisLines(block),
                 absRanges = parseAbsRanges(block),
-                keyCodes = keyCodes
+                keyCodes = keyCodes,
+                plainJoystick = isPlainJoystick
             )
         }
     }
@@ -918,7 +1036,8 @@ class LinuxInputReader(
         when (event.type) {
             // EV_KEY (0x0001): Buttons
             BinaryInputParser.EV_KEY -> {
-                val btnName = BinaryInputParser.evKeyToButtonName(event.code, nodeInfo.layoutType) ?: return
+                val btnName = (if (nodeInfo.keyNames != null) nodeInfo.keyNames[event.code]
+                               else BinaryInputParser.evKeyToButtonName(event.code, nodeInfo.layoutType)) ?: return
                 if (event.value == 1L) {
                     engine.onRawButtonDown(btnName)
                 } else if (event.value == 0L) {
@@ -940,6 +1059,13 @@ class LinuxInputReader(
             } else if (rawValue < 0L) {
                 nodeInfo.stickRange = StickRangeMode.SIGNED_16BIT
             }
+        }
+
+        nodeInfo.hatAxes[code]?.let { hat ->
+            // An axis its key layout calls HAT_X / HAT_Y (e.g. a D-pad on ABS_X / ABS_Y)
+            val direction = LinuxInputReader.hatDirection(rawValue, nodeInfo.absRanges[code], nodeInfo.stickRange, hat.inverted)
+            if (hat.name == "HAT_X") handleHatX(direction) else handleHatY(direction)
+            return
         }
 
         when (LinuxInputReader.axisTarget(nodeInfo.layoutType, code)) {
@@ -1009,7 +1135,7 @@ internal enum class AxisTarget {
     LEFT_X, LEFT_Y, RIGHT_X, RIGHT_Y, TRIGGER_L2, TRIGGER_R2, HAT_X, HAT_Y, NONE
 }
 
-data class GamepadNodeInfo(
+internal data class GamepadNodeInfo(
     val nodePath: String,
     val name: String,
     val layoutType: ControllerLayoutType,
@@ -1020,5 +1146,11 @@ data class GamepadNodeInfo(
     /** Min..max of each `ABS_*` code, when `getevent -p` gave them. */
     val absRanges: Map<Int, LongRange> = emptyMap(),
     /** `KEY (0001)` codes of the node, for the bug report. */
-    val keyCodes: Set<Int> = emptySet()
+    val keyCodes: Set<Int> = emptySet(),
+    /** Buttons from BTN_TRIGGER (cheap no-brand USB pad), see [LinuxInputReader.parseGamepadNodeInfo]. */
+    val plainJoystick: Boolean = false,
+    /** Button name of each scan code, from the pad's own Android key layout file; null without one. */
+    val keyNames: Map<Int, String>? = null,
+    /** Axes that key layout turns into the D-pad. */
+    val hatAxes: Map<Int, LinuxInputReader.Companion.LayoutAxis> = emptyMap()
 )

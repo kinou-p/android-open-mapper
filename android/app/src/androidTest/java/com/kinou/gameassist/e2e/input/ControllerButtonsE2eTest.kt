@@ -140,6 +140,28 @@ class ControllerButtonsE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGa
     }
 
     @Test
+    fun aSnesStylePadNamesItsButtonsLikeAndroidDoes() {
+        // Its own Android key layout makes buttons 1-4 X A B Y, not the PC order, in the editor and so in game
+        val keys = listOf("BUTTON_X", "BUTTON_A", "BUTTON_B", "BUTTON_Y", "BUTTON_L1", "BUTTON_R1", "BUTTON_SELECT", "BUTTON_START")
+        plugAndMap(VirtualGamepad.Model.SNES_USB_JOYSTICK, keys)
+
+        listOf(0, 1, 2, 3, 4, 5, 8, 9).forEach { pad!!.tap(VirtualGamepad.JOYSTICK_BUTTONS[it]); Thread.sleep(BUTTON_PRESS_INTERVAL_MS.toLong()) }
+
+        assertTappedInOrder(keys.size)
+    }
+
+    @Test
+    fun aSnesStylePadUsesItsStickAxesAsTheDpad() {
+        plugAndMap(VirtualGamepad.Model.SNES_USB_JOYSTICK, listOf("DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT"))
+
+        listOf(0f to -1f, 0f to 1f, -1f to 0f, 1f to 0f).forEach { (x, y) ->
+            pad!!.leftStick(x, y); Thread.sleep(TRIGGER_PRESS_INTERVAL_MS.toLong()); pad!!.leftStick(0f, 0f); Thread.sleep(BUTTON_PRESS_INTERVAL_MS.toLong())
+        }
+
+        assertTappedInOrder(4)
+    }
+
+    @Test
     fun aHeldButtonKeepsItsFingerDownUntilReleased() {
         plugAndMap(VirtualGamepad.Model.XBOX, listOf("BUTTON_A"), ButtonMode.HOLD)
 

@@ -79,6 +79,17 @@ class GamepadTesterE2eTest {
     }
 
     @Test
+    fun aSnesStylePadShowsTheNamesOfItsOwnKeyLayout() {
+        // Same names as the raw reader gives it in game: buttons 1 and 2 are X and A
+        val pad = plugAndOpenTheTester(VirtualGamepad.Model.SNES_USB_JOYSTICK)
+
+        pad.press(VirtualGamepad.JOYSTICK_BUTTONS[0])
+        pad.press(VirtualGamepad.JOYSTICK_BUTTONS[1])
+
+        waitForText("X + A")
+    }
+
+    @Test
     fun aCheapUsbJoystickRightStickMovesTheRightWay() {
         // Its right stick is X on ABS_RZ and Y on ABS_Z: the tester must show the same as the game (issue #54)
         val pad = plugAndOpenTheTester(VirtualGamepad.Model.USB_JOYSTICK)
