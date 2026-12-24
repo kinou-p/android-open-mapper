@@ -101,6 +101,8 @@
     <string name="camera_enabled_desc">Turn off if the game already reads the right stick itself, or for a cursor-only profile (L3+R3).</string>
     <string name="exclusive_controller_title">🔒 Hide controller from the game</string>
     <string name="exclusive_controller_desc">For games that also read the controller themselves (inverted camera, double inputs). While mapping, only OpenMapper receives the controller and the game only sees touches. Leave off for other games. While on, the app\'s own gamepad test screen can\'t see the controller.</string>
+    <string name="ps5_controller_mode_title">🎮 PS5 controller mode (test)</string>
+    <string name="ps5_controller_mode_desc">Test version. While mapping, OpenMapper takes your controller and replays it as a virtual PS5 DualSense instead of tapping the screen, so apps like PS Remote Play see a real PlayStation controller and hide their on-screen buttons. Your profile\'s buttons are not used while it is on.</string>
     <string name="tab_buttons_title">🎮 Keys</string>
     <string name="tab_haptic_title">📳 Haptic</string>
     <string name="profile_copied_toast">Profile copied to clipboard!</string>
