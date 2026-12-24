@@ -1,8 +1,10 @@
 package com.kinou.gameassist.engine
 
 import com.kinou.gameassist.data.model.ButtonConfig
+import com.kinou.gameassist.data.model.ButtonHaptic
 import com.kinou.gameassist.data.model.ButtonMode
 import com.kinou.gameassist.data.model.ButtonRole
+import com.kinou.gameassist.data.model.GameSettings
 import com.kinou.gameassist.injector.ShizukuTouchInjector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -331,5 +333,65 @@ class ButtonProcessorTest {
         processor.onButtonUp("BUTTON_R2")
         assertFalse(processor.isFireActive())
         assertFalse(processor.isButtonActive { it.id == "btn_fire_rapid" })
+    }
+
+    @Test
+    fun aButtonWithVibrationOffNeverRumbles() {
+        // R2 fires on foot but is the gas pedal in a car: its rumble can be turned off alone
+        val r2 = ButtonConfig(id = "gas", label = "Gas", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f, haptic = ButtonHaptic.OFF)
+        val fire = r2.copy(id = "fire", haptic = ButtonHaptic.ON)
+        val reload = ButtonConfig(id = "r", label = "R", gamepadButton = "BUTTON_X", x = 0.5f, y = 0.5f, role = ButtonRole.RELOAD)
+        val settings = GameSettings()
+
+        assertEquals(ButtonProcessor.PressRumble.NONE, ButtonProcessor.pressRumble(r2, settings))
+        assertEquals(ButtonProcessor.PressRumble.FIRE, ButtonProcessor.pressRumble(fire, settings))
+        assertEquals(ButtonProcessor.PressRumble.RELOAD, ButtonProcessor.pressRumble(reload, settings))
+        assertEquals(ButtonProcessor.PressRumble.NONE, ButtonProcessor.pressRumble(reload.copy(haptic = ButtonHaptic.OFF), settings))
+        assertEquals("the profile switch still rules", ButtonProcessor.PressRumble.NONE,
+            ButtonProcessor.pressRumble(fire, GameSettings(hapticFire = false)))
+    }
+
+    @Test
+    fun holdingAQuietButtonKeepsTheFiringRumbleQuiet() {
+        processor.updateButtons(listOf(
+            ButtonConfig(id = "gas", label = "Gas", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f, haptic = ButtonHaptic.OFF),
+            ButtonConfig(id = "jump", label = "Jump", gamepadButton = "BUTTON_A", x = 0.6f, y = 0.5f)
+        ))
+
+        processor.onButtonDown("BUTTON_A")
+        assertFalse(processor.isRumbleMuted(System.nanoTime()))
+
+        processor.onButtonDown("BUTTON_R2")
+        assertTrue("still counts as firing", processor.isFireActive())
+        assertTrue(processor.isRumbleMuted(System.nanoTime()))
+
+        processor.onButtonUp("BUTTON_R2")
+        assertFalse(processor.isRumbleMuted(System.nanoTime()))
+    }
+
+    @Test
+    fun aShortTapsButtonRumblesOnATapButNotOnALongHold() {
+        // R2 is fire on foot (quick taps) and the gas pedal in a car (long holds)
+        val r2 = ButtonConfig(id = "r2", label = "R2", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f, haptic = ButtonHaptic.TAPS)
+        val settings = GameSettings()
+
+        assertEquals(ButtonProcessor.PressRumble.FIRE, ButtonProcessor.pressRumble(r2, settings))
+        assertEquals(ButtonProcessor.PressRumble.FIRE, ButtonProcessor.pressRumble(r2, settings, 300_000_000L))
+        assertEquals(ButtonProcessor.PressRumble.NONE, ButtonProcessor.pressRumble(r2, settings, 1_000_000_000L))
+    }
+
+    @Test
+    fun theFiringRumbleStopsWhenAShortTapsButtonIsHeldLong() {
+        processor.updateButtons(listOf(
+            ButtonConfig(id = "r2", label = "R2", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f, haptic = ButtonHaptic.TAPS)
+        ))
+
+        processor.onButtonDown("BUTTON_R2")
+        val pressed = System.nanoTime()
+
+        assertFalse("a short tap still rumbles", processor.isRumbleMuted(pressed + 100_000_000L))
+        assertTrue("a long hold goes quiet", processor.isRumbleMuted(pressed + 1_000_000_000L))
+        processor.onButtonUp("BUTTON_R2")
+        assertFalse(processor.isRumbleMuted(pressed + 1_000_000_000L))
     }
 }

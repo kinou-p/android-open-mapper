@@ -411,6 +411,9 @@
     <string name="overlay_strafe_off">⚡ Strafe: OFF</string>
     <string name="overlay_recoil_on">🎯 Recuo: ON</string>
     <string name="overlay_recoil_off">🎯 Recuo: OFF</string>
+    <string name="overlay_vibrate_on">📳 Vibrar: ON</string>
+    <string name="overlay_vibrate_taps">📳 Vibrar: toques curtos</string>
+    <string name="overlay_vibrate_off">📳 Vibrar: OFF</string>
     <string name="overlay_role_fire_label">🔥 Tiro</string>
     <string name="overlay_role_reload_label">🔄 Rec.</string>
     <string name="overlay_role_recoil_label">🎯 Recuo</string>
