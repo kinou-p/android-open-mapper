@@ -15,6 +15,7 @@ import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.CameraConfig
 import com.kinou.gameassist.data.model.CameraMode
 import com.kinou.gameassist.data.model.ButtonConfig
+import com.kinou.gameassist.data.model.ButtonHaptic
 import com.kinou.gameassist.data.model.ButtonMode
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.GameProfile
@@ -925,14 +926,21 @@ class HudEditorOverlayView(
                 btnJitterRect.setEmpty()
             }
 
-            val vibrateLabel = context.getString(if (btn.haptic) R.string.overlay_vibrate_on else R.string.overlay_vibrate_off)
+            val vibrates = btn.haptic != ButtonHaptic.OFF
+            val vibrateLabel = context.getString(
+                when (btn.haptic) {
+                    ButtonHaptic.ON -> R.string.overlay_vibrate_on
+                    ButtonHaptic.TAPS -> R.string.overlay_vibrate_taps
+                    ButtonHaptic.OFF -> R.string.overlay_vibrate_off
+                }
+            )
             uiBtnTextPaint.textSize = 12.5f * density
             buttons += spec(
                 vibrateLabel,
                 max(96f * density, uiBtnTextPaint.measureText(vibrateLabel) + 20f * density),
                 12.5f * density,
-                if (btn.haptic) 0xFF243040.toInt() else 0xFF141A22.toInt(),
-                if (btn.haptic) Color.WHITE else 0xFF8899AA.toInt(),
+                if (vibrates) 0xFF243040.toInt() else 0xFF141A22.toInt(),
+                if (vibrates) Color.WHITE else 0xFF8899AA.toInt(),
                 0xFF00F0FF.toInt(),
                 btnHapticRect
             )
@@ -1430,7 +1438,12 @@ class HudEditorOverlayView(
 
                         // Vibration of this button (fire / reload rumble, firing rumble while held)
                         if (btnHapticRect.contains(tx, ty)) {
-                            btn.haptic = !btn.haptic
+                            // ON -> short taps only -> OFF -> ON
+                            btn.haptic = when (btn.haptic) {
+                                ButtonHaptic.ON -> ButtonHaptic.TAPS
+                                ButtonHaptic.TAPS -> ButtonHaptic.OFF
+                                ButtonHaptic.OFF -> ButtonHaptic.ON
+                            }
                             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             invalidate()
                             return true

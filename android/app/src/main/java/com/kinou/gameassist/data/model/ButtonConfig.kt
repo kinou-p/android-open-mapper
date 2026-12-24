@@ -69,10 +69,10 @@ data class ButtonConfig(
     @SerialName("rapid_fire_jitter")
     var rapidFireJitter: Float = 0f,
 
-    // Off: holding this button never rumbles, even as a fire or reload button (e.g. R2 that
-    // fires on foot but is the gas pedal in a car).
+    // OFF: this button never rumbles, even as a fire or reload button. TAPS: only quick presses
+    // rumble, a long hold goes quiet (e.g. R2 that fires on foot but is the gas pedal in a car).
     @SerialName("haptic")
-    var haptic: Boolean = true
+    var haptic: ButtonHaptic = ButtonHaptic.ON
 ) {
     companion object {
         val JITTER_STEPS: List<Float> = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
@@ -108,4 +108,16 @@ data class ButtonConfig(
         fun coerceModeForRole(role: ButtonRole, mode: ButtonMode): ButtonMode =
             if (role == ButtonRole.AIM_JOYSTICK) ButtonMode.HOLD else mode
     }
+}
+
+@Serializable
+enum class ButtonHaptic {
+    @SerialName("on")
+    ON,
+
+    @SerialName("off")
+    OFF,
+
+    @SerialName("taps")
+    TAPS
 }

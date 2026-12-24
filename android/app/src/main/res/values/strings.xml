@@ -412,6 +412,7 @@
     <string name="overlay_recoil_on">🎯 Recoil: ON</string>
     <string name="overlay_recoil_off">🎯 Recoil: OFF</string>
     <string name="overlay_vibrate_on">📳 Vibrate: ON</string>
+    <string name="overlay_vibrate_taps">📳 Vibrate: short taps</string>
     <string name="overlay_vibrate_off">📳 Vibrate: OFF</string>
     <string name="overlay_role_fire_label">🔥 Fire</string>
     <string name="overlay_role_reload_label">🔄 Reload</string>

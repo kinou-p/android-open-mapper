@@ -410,6 +410,7 @@
     <string name="overlay_recoil_on">🎯 Recul: ON</string>
     <string name="overlay_recoil_off">🎯 Recul: OFF</string>
     <string name="overlay_vibrate_on">📳 Vibrer: ON</string>
+    <string name="overlay_vibrate_taps">📳 Vibrer: appuis courts</string>
     <string name="overlay_vibrate_off">📳 Vibrer: OFF</string>
     <string name="overlay_role_fire_label">🔥 Tir</string>
     <string name="overlay_role_reload_label">🔄 Rech.</string>
