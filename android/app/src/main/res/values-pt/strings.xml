@@ -481,8 +481,9 @@
     <string name="err_apk_package_mismatch">O pacote de destino do APK (%1$s) não corresponde à aplicação atual (%2$s).</string>
     <string name="cursor_speed_setting_title">🖱️ Velocidade do cursor virtual</string>
     <string name="cursor_shortcut_title">🖱️ Atalho do cursor</string>
-    <string name="cursor_shortcut_desc">Botões que ligam e desligam o cursor virtual. Escolha outro, ou Desligado, se o jogo usa L3 + R3 juntos. A barra da sobreposição sempre tem o botão do cursor.</string>
-    <string name="cursor_shortcut_off">Desligado</string>
+    <string name="cursor_shortcut_desc">Segure dois botões juntos para ligar e desligar o cursor virtual. Escolha outros botões, ou desligue, se o jogo usa L3 + R3 juntos. A barra da sobreposição sempre tem o botão do cursor.</string>
+    <string name="cursor_shortcut_first">Primeiro botão</string>
+    <string name="cursor_shortcut_second">Segundo botão</string>
     <string name="cursor_click_title">Botão de clique do cursor</string>
     <string name="cursor_exit_title">Botão para sair do cursor</string>
     <string name="moba_section_title">Botões de mira MOBA</string>

@@ -269,7 +269,7 @@ class GamepadEngineRoutingTest {
         assertEquals("X works again", listOf(px(0.70f)), injector.downs)
     }
 
-    private fun useCursorSettings(shortcut: CursorShortcut, click: String = "BUTTON_A", exit: String = "BUTTON_B") {
+    private fun useCursorSettings(shortcut: List<String>, click: String = "BUTTON_A", exit: String = "BUTTON_B") {
         profile.settings.cursorShortcut = shortcut
         profile.settings.cursorClickButton = click
         profile.settings.cursorExitButton = exit
@@ -280,7 +280,7 @@ class GamepadEngineRoutingTest {
     fun withTheShortcutOffBothSticksArePressedInTheGame() {
         // GTA's focus is L3 + R3: both on-screen buttons must be held, no cursor
         load(button("BUTTON_THUMBL", 0.60f), button("BUTTON_THUMBR", 0.70f))
-        useCursorSettings(CursorShortcut.OFF)
+        useCursorSettings(emptyList())
 
         engine.onRawButtonDown("BUTTON_THUMBL")
         engine.onRawButtonDown("BUTTON_THUMBR")
@@ -293,7 +293,7 @@ class GamepadEngineRoutingTest {
     @Test
     fun selectAndR3CanBeTheShortcutInstead() {
         load(button("BUTTON_THUMBL", 0.60f), button("BUTTON_THUMBR", 0.70f), button("DPAD_LEFT", 0.30f))
-        useCursorSettings(CursorShortcut.SELECT_R3)
+        useCursorSettings(listOf("BUTTON_SELECT", "BUTTON_THUMBR"))
 
         engine.onRawButtonDown("BUTTON_THUMBL")
         engine.onRawButtonDown("BUTTON_THUMBR")
@@ -320,9 +320,38 @@ class GamepadEngineRoutingTest {
     }
 
     @Test
+    fun anyTwoButtonsCanBeTheShortcut() {
+        load(button("BUTTON_L1", 0.60f), button("BUTTON_R1", 0.70f))
+        useCursorSettings(listOf("BUTTON_L1", "BUTTON_R1"))
+
+        engine.onRawButtonDown("BUTTON_L1")
+        engine.onRawButtonDown("BUTTON_R1")
+        assertTrue(engine.isCursorMode)
+        assertEquals("L1, pressed first, is let go in the game", listOf(px(0.60f)), injector.ups)
+        engine.onRawButtonUp("BUTTON_R1")
+        engine.onRawButtonUp("BUTTON_L1")
+
+        engine.onRawButtonDown("BUTTON_R1")
+        engine.onRawButtonDown("BUTTON_L1")
+        assertFalse(engine.isCursorMode)
+    }
+
+    @Test
+    fun theSameButtonTwiceIsNoShortcut() {
+        load(button("BUTTON_THUMBL", 0.60f), button("BUTTON_THUMBR", 0.70f))
+        useCursorSettings(listOf("BUTTON_THUMBR", "BUTTON_THUMBR"))
+
+        engine.onRawButtonDown("BUTTON_THUMBL")
+        engine.onRawButtonDown("BUTTON_THUMBR")
+
+        assertFalse(engine.isCursorMode)
+        assertEquals(listOf(px(0.60f), px(0.70f)), injector.downs)
+    }
+
+    @Test
     fun theCursorClickAndExitButtonsCanBeChanged() {
         load(button("BUTTON_A", 0.70f))
-        useCursorSettings(CursorShortcut.L3_R3, click = "BUTTON_R2", exit = "BUTTON_Y")
+        useCursorSettings(CursorShortcut.DEFAULT, click = "BUTTON_R2", exit = "BUTTON_Y")
         engine.onRawButtonDown("BUTTON_THUMBL")
         engine.onRawButtonDown("BUTTON_THUMBR")
         engine.onRawButtonUp("BUTTON_THUMBL")

@@ -3,26 +3,32 @@ package com.kinou.gameassist.data.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-@Serializable
-enum class CursorShortcut(val buttons: Set<String>) {
-    @SerialName("l3_r3")
-    L3_R3(setOf("BUTTON_THUMBL", "BUTTON_THUMBR")),
+object CursorShortcut {
+    /** Pressing both of these turns the virtual cursor on and off. */
+    val DEFAULT = listOf("BUTTON_THUMBL", "BUTTON_THUMBR")
 
-    @SerialName("select_r3")
-    SELECT_R3(setOf("BUTTON_SELECT", "BUTTON_THUMBR")),
+    /** Buttons offered for the shortcut. */
+    val SHORTCUT_BUTTONS = listOf(
+        "BUTTON_THUMBL", "BUTTON_THUMBR", "BUTTON_SELECT", "BUTTON_START",
+        "BUTTON_L1", "BUTTON_R1", "BUTTON_L2", "BUTTON_R2",
+        "BUTTON_A", "BUTTON_B", "BUTTON_X", "BUTTON_Y"
+    )
 
-    @SerialName("off")
-    OFF(emptySet());
+    /** Buttons offered for the cursor's click and exit: never a D-pad, it changes the cursor speed. */
+    val CURSOR_BUTTONS = listOf(
+        "BUTTON_A", "BUTTON_B", "BUTTON_X", "BUTTON_Y",
+        "BUTTON_L1", "BUTTON_R1", "BUTTON_L2", "BUTTON_R2"
+    )
 
-    companion object {
-        /** Buttons offered for the cursor's click and exit: never a D-pad, it changes the cursor speed. */
-        val CURSOR_BUTTONS = listOf(
-            "BUTTON_A", "BUTTON_B", "BUTTON_X", "BUTTON_Y",
-            "BUTTON_L1", "BUTTON_R1", "BUTTON_L2", "BUTTON_R2"
-        )
+    /** The two buttons to hold together, or none (off) unless [shortcut] is two different buttons. */
+    fun buttons(shortcut: List<String>): Set<String> =
+        shortcut.toSet().takeIf { shortcut.size == 2 && it.size == 2 } ?: emptySet()
 
-        /** "BUTTON_B" -> "B", as printed on the controller. */
-        fun label(button: String) = button.removePrefix("BUTTON_")
+    /** "BUTTON_B" -> "B", "BUTTON_THUMBL" -> "L3", as printed on the controller. */
+    fun label(button: String) = when (button) {
+        "BUTTON_THUMBL" -> "L3"
+        "BUTTON_THUMBR" -> "R3"
+        else -> button.removePrefix("BUTTON_")
     }
 }
 
@@ -53,10 +59,10 @@ data class GameSettings(
     @SerialName("cursor_speed")
     var cursorSpeed: Float = 1.0f,
 
-    // Buttons that turn the virtual cursor on and off. Games that use L3 + R3 together (GTA's
-    // focus) need another shortcut, or none: the overlay toolbar still has the cursor button.
+    // The two buttons that turn the virtual cursor on and off (empty = off). Games that use
+    // L3 + R3 together (GTA's focus) need another pair, or none: the toolbar keeps the cursor button.
     @SerialName("cursor_shortcut")
-    var cursorShortcut: CursorShortcut = CursorShortcut.L3_R3,
+    var cursorShortcut: List<String> = CursorShortcut.DEFAULT,
 
     // In cursor mode: the button that touches the screen, and the one that leaves cursor mode
     @SerialName("cursor_click_button")

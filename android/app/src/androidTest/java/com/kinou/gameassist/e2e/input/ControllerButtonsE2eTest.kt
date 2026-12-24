@@ -2,7 +2,6 @@ package com.kinou.gameassist.e2e.input
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kinou.gameassist.data.model.ButtonMode
-import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GameSettings
 import com.kinou.gameassist.data.model.JoystickConfig
 import com.kinou.gameassist.e2e.GameE2eTest
@@ -137,7 +136,7 @@ class ControllerButtonsE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGa
             Profiles.button("b_$key", key, TapLayout.cellX(i), TapLayout.cellY(i), ButtonMode.HOLD)
         }
         val rig = startEngine(
-            Profiles.profile("pad", buttons, joystick = noKeepAlive, settings = GameSettings(cursorShortcut = CursorShortcut.OFF)),
+            Profiles.profile("pad", buttons, joystick = noKeepAlive, settings = GameSettings(cursorShortcut = emptyList())),
             readController = true
         )
         plugged.waitUntilReadByOpenMapper()

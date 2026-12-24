@@ -24,7 +24,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.kinou.gameassist.MainActivity
 import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.CameraConfig
-import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GameProfile
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -142,8 +141,12 @@ class ProfileSettingsE2eTest {
     fun theCursorShortcutAndButtonsAreSaved() {
         rule.onNodeWithText(text(R.string.tab_movement_title)).performClick()
 
-        clickChoiceUnder(R.string.cursor_shortcut_title, text(R.string.cursor_shortcut_off))
-        waitFor("the shortcut to be off") { saved()?.settings?.cursorShortcut == CursorShortcut.OFF }
+        clickChoiceUnder(R.string.cursor_shortcut_first, "L1")
+        clickChoiceUnder(R.string.cursor_shortcut_second, "R1")
+        waitFor("the shortcut to be L1 + R1") { saved()?.settings?.cursorShortcut == listOf("BUTTON_L1", "BUTTON_R1") }
+
+        rule.onNodeWithText(text(R.string.cursor_shortcut_title)).performScrollTo().performClick()
+        waitFor("the shortcut to be off") { saved()?.settings?.cursorShortcut == emptyList<String>() }
 
         clickChoiceUnder(R.string.cursor_click_title, "R2")
         waitFor("R2 to be the click") { saved()?.settings?.cursorClickButton == "BUTTON_R2" }

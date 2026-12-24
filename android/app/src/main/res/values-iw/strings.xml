@@ -452,8 +452,9 @@
     <string name="err_apk_package_mismatch">חבילת היעד של ה-APK‏ (%1$s) אינה תואמת לאפליקציה הנוכחית (%2$s).</string>
     <string name="cursor_speed_setting_title">🖱️ מהירות סמן וירטואלי</string>
     <string name="cursor_shortcut_title">🖱️ קיצור הסמן</string>
-    <string name="cursor_shortcut_desc">הכפתורים שמפעילים ומכבים את הסמן הווירטואלי. בחרו קיצור אחר, או כבוי, אם המשחק משתמש ב-L3 + R3 יחד. בסרגל השכבה תמיד יש כפתור סמן.</string>
-    <string name="cursor_shortcut_off">כבוי</string>
+    <string name="cursor_shortcut_desc">החזיקו שני כפתורים יחד כדי להפעיל ולכבות את הסמן הווירטואלי. בחרו כפתורים אחרים, או כבו את הקיצור, אם המשחק משתמש ב-L3 + R3 יחד. בסרגל השכבה תמיד יש כפתור סמן.</string>
+    <string name="cursor_shortcut_first">כפתור ראשון</string>
+    <string name="cursor_shortcut_second">כפתור שני</string>
     <string name="cursor_click_title">כפתור לחיצה של הסמן</string>
     <string name="cursor_exit_title">כפתור יציאה מהסמן</string>
     <string name="moba_section_title">כפתורי כיוון MOBA</string>

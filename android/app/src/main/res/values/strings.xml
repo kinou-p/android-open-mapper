@@ -481,8 +481,9 @@
     <string name="err_apk_package_mismatch">The APK target package (%1$s) does not match the current app (%2$s).</string>
     <string name="cursor_speed_setting_title">🖱️ Virtual Cursor Speed</string>
     <string name="cursor_shortcut_title">🖱️ Cursor shortcut</string>
-    <string name="cursor_shortcut_desc">Buttons that turn the virtual cursor on and off. Pick another one, or Off, if the game uses L3 + R3 together. The overlay toolbar always has the cursor button.</string>
-    <string name="cursor_shortcut_off">Off</string>
+    <string name="cursor_shortcut_desc">Hold two buttons together to turn the virtual cursor on and off. Pick other buttons, or turn it off, if the game uses L3 + R3 together. The overlay toolbar always has the cursor button.</string>
+    <string name="cursor_shortcut_first">First button</string>
+    <string name="cursor_shortcut_second">Second button</string>
     <string name="cursor_click_title">Cursor click button</string>
     <string name="cursor_exit_title">Cursor exit button</string>
     <string name="moba_section_title">MOBA aim buttons</string>

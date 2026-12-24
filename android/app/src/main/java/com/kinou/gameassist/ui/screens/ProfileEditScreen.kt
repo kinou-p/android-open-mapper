@@ -1084,19 +1084,32 @@ fun ProfileEditScreen(
                         )
 
                         // Games that use L3 + R3 themselves (GTA's focus) need another shortcut or none
-                        Text(stringResource(R.string.cursor_shortcut_title), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.cursor_shortcut_desc), color = TextSecondary, fontSize = 11.sp)
-                        ChoiceRow(
-                            options = listOf(
-                                CursorShortcut.L3_R3 to "L3 + R3",
-                                CursorShortcut.SELECT_R3 to "Select + R3",
-                                CursorShortcut.OFF to stringResource(R.string.cursor_shortcut_off)
-                            ),
-                            selected = cursorShortcut
-                        ) {
-                            cursorShortcut = it
-                            profile.settings.cursorShortcut = it
+                        fun saveShortcut(buttons: List<String>) {
+                            cursorShortcut = buttons
+                            profile.settings.cursorShortcut = buttons
                             onSave()
+                        }
+                        val shortcut = cursorShortcut.takeIf { CursorShortcut.buttons(it).isNotEmpty() }.orEmpty()
+                        StickSwitch(
+                            title = stringResource(R.string.cursor_shortcut_title),
+                            description = stringResource(R.string.cursor_shortcut_desc),
+                            checked = shortcut.isNotEmpty()
+                        ) { saveShortcut(if (it) CursorShortcut.DEFAULT else emptyList()) }
+                        if (shortcut.isNotEmpty()) {
+                            val (first, second) = shortcut
+                            // Six per row so the labels fit; the second row never offers the first pick
+                            Text(stringResource(R.string.cursor_shortcut_first), color = TextSecondary, fontSize = 13.sp)
+                            CursorShortcut.SHORTCUT_BUTTONS.chunked(6).forEach { row ->
+                                ChoiceRow(row.map { it to CursorShortcut.label(it) }, selected = first) {
+                                    saveShortcut(listOf(it, if (it == second) first else second))
+                                }
+                            }
+                            Text(stringResource(R.string.cursor_shortcut_second), color = TextSecondary, fontSize = 13.sp)
+                            (CursorShortcut.SHORTCUT_BUTTONS - first).chunked(6).forEach { row ->
+                                ChoiceRow(row.map { it to CursorShortcut.label(it) }, selected = second) {
+                                    saveShortcut(listOf(first, it))
+                                }
+                            }
                         }
                         val cursorButtons = CursorShortcut.CURSOR_BUTTONS.map { it to CursorShortcut.label(it) }
                         Text(stringResource(R.string.cursor_click_title), color = TextSecondary, fontSize = 13.sp)

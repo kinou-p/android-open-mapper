@@ -166,7 +166,7 @@ class GamepadEngine(
     // D-pad haut/droite et bas/gauche règlent la vitesse. Raccourci, A et B : réglages du profil.
     @Volatile var isCursorMode = false
         private set
-    @Volatile private var cursorShortcut = CursorShortcut.L3_R3.buttons
+    @Volatile private var cursorShortcut = CursorShortcut.buttons(CursorShortcut.DEFAULT)
     @Volatile private var cursorClickButton = "BUTTON_A"
     @Volatile private var cursorExitButton = "BUTTON_B"
     @Volatile var cursorX = 0f
@@ -471,7 +471,7 @@ class GamepadEngine(
         exclusiveSetting = profile.settings.exclusiveController
         applyExclusiveInput()
         cursorSpeed = CursorSpeed.coerce(profile.settings.cursorSpeed)
-        cursorShortcut = profile.settings.cursorShortcut.buttons
+        cursorShortcut = CursorShortcut.buttons(profile.settings.cursorShortcut)
         cursorClickButton = profile.settings.cursorClickButton
         cursorExitButton = profile.settings.cursorExitButton
         // Snapshots immuables et isolés du modèle : la boucle engine lit ces copies
