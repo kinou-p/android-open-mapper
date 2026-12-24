@@ -72,6 +72,7 @@ class HudEditorOverlayView(
     private var openMenu = EditorMenu.NONE
     private val menuPanelRect = RectF()
     internal val menuRowRects = ArrayList<RectF>(8) // internal: read by the e2e tests
+    internal val menuRowLabels = ArrayList<String>(8) // internal: read by the e2e tests
 
     // Opacity & Details Bar
     private val opacitySteps = floatArrayOf(0.40f, 0.65f, 0.15f, 0.0f)
@@ -406,7 +407,7 @@ class HudEditorOverlayView(
     private val btnSizeIncRect = RectF()
     private val btnSizeDecRect = RectF()
     internal val btnRoleRect = RectF() // internal: read by the e2e tests
-    private val btnModeRect = RectF()
+    internal val btnModeRect = RectF() // internal: read by the e2e tests
     private val btnJitterRect = RectF()
     private val btnCamRecoilSpdRect = RectF()
 
@@ -1078,6 +1079,15 @@ class HudEditorOverlayView(
         ButtonMode.RAPID_FIRE -> context.getString(R.string.overlay_mode_rapid_badge)
     }
 
+    /** The Mode menu says what each mode does: a Tap button lifts its finger at once, even when held. */
+    private fun modeMenuLabelFor(mode: ButtonMode): String = context.getString(
+        when (mode) {
+            ButtonMode.HOLD -> R.string.overlay_mode_hold_menu
+            ButtonMode.TAP -> R.string.overlay_mode_tap_menu
+            ButtonMode.RAPID_FIRE -> R.string.overlay_mode_rapid_menu
+        }
+    )
+
     private fun modeColorFor(mode: ButtonMode): Int = when (mode) {
         ButtonMode.HOLD -> 0xFF00F0FF.toInt()
         ButtonMode.TAP -> 0xFFFFAA00.toInt()
@@ -1140,7 +1150,7 @@ class HudEditorOverlayView(
                 Triple(roleLabelFor(it), roleColorFor(it), roleTextColorFor(it))
             }
             EditorMenu.MODE -> ButtonConfig.modesForRole(btn.role).map {
-                Triple(modeLabelFor(it), modeColorFor(it), modeTextColorFor(it))
+                Triple(modeMenuLabelFor(it), modeColorFor(it), modeTextColorFor(it))
             }
             EditorMenu.NONE -> return
         }
@@ -1177,9 +1187,14 @@ class HudEditorOverlayView(
         canvas.drawRoundRect(menuPanelRect, 12f * density, 12f * density, menuPanelStrokePaint)
 
         menuRowRects.clear()
+        menuRowLabels.clear()
         val currentRole = btn.role
         val currentModes = ButtonConfig.modesForRole(btn.role)
         menuTextPaint.textSize = (rowHeight * 0.42f).coerceIn(12f * density, 17f * density)
+        // The Mode menu explains each mode: shrink the text until the longest row fits
+        val maxTextWidth = rowWidth - 24f * density
+        val widest = entries.maxOf { menuTextPaint.measureText(it.first) }
+        if (widest > maxTextWidth) menuTextPaint.textSize *= maxTextWidth / widest
         entries.forEachIndexed { index, entry ->
             val column = index / rowsPerColumn
             val rowInColumn = index % rowsPerColumn
@@ -1187,6 +1202,7 @@ class HudEditorOverlayView(
             val rowTop = panelTop + padding + rowInColumn * (rowHeight + gap)
             val row = RectF(rowLeft, rowTop, rowLeft + rowWidth, rowTop + rowHeight)
             menuRowRects.add(row)
+            menuRowLabels.add(entry.first)
 
             val isCurrent = if (openMenu == EditorMenu.ROLE) {
                 ButtonRole.entries[index] == currentRole
@@ -1306,7 +1322,8 @@ class HudEditorOverlayView(
                             x = 0.5f,
                             y = 0.5f,
                             radius = 0.045f,
-                            mode = ButtonMode.TAP
+                            // Hold: the finger follows the button, what most games expect
+                            mode = ButtonMode.HOLD
                         )
                         profile.buttons.add(newBtn)
                         selectedItem = newBtn

@@ -406,7 +406,10 @@
     <string name="overlay_role_aim_badge">🕹️ AIM</string>
     <string name="overlay_mode_rapid_badge">RAPID ⚡</string>
     <string name="overlay_mode_hold_badge">HOLD</string>
-    <string name="overlay_mode_tap_badge">TAP</string>
+    <string name="overlay_mode_tap_badge">1× TAP</string>
+    <string name="overlay_mode_hold_menu">HOLD · follows the button</string>
+    <string name="overlay_mode_tap_menu">1× TAP · one short touch, even if held</string>
+    <string name="overlay_mode_rapid_menu">RAPID ⚡ · repeats while held</string>
     <string name="overlay_strafe_on">⚡ Strafe: ON</string>
     <string name="overlay_strafe_off">⚡ Strafe: OFF</string>
     <string name="overlay_recoil_on">🎯 Recoil: ON</string>
