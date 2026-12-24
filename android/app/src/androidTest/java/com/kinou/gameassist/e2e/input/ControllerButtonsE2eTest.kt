@@ -115,6 +115,31 @@ class ControllerButtonsE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGa
     }
 
     @Test
+    fun everyButtonOfACheapUsbJoystickTapsItsOwnCell() {
+        // Buttons 1 to 12 are Triangle, Circle, Cross, Square, L1, R1, L2, R2, Select, Start, L3, R3 (issue #54)
+        val keys = listOf(
+            "BUTTON_Y", "BUTTON_B", "BUTTON_A", "BUTTON_X", "BUTTON_L1", "BUTTON_R1",
+            "BUTTON_L2", "BUTTON_R2", "BUTTON_SELECT", "BUTTON_START", "BUTTON_THUMBL", "BUTTON_THUMBR"
+        )
+        plugAndMap(VirtualGamepad.Model.USB_JOYSTICK, keys)
+
+        VirtualGamepad.JOYSTICK_BUTTONS.forEach { pad!!.tap(it); Thread.sleep(BUTTON_PRESS_INTERVAL_MS.toLong()) }
+
+        assertTappedInOrder(keys.size)
+    }
+
+    @Test
+    fun theDpadOfACheapUsbJoystickTapsItsOwnCells() {
+        plugAndMap(VirtualGamepad.Model.USB_JOYSTICK, listOf("DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT"))
+
+        listOf(0 to -1, 0 to 1, -1 to 0, 1 to 0).forEach { (x, y) ->
+            pad!!.dpad(x, y); Thread.sleep(TRIGGER_PRESS_INTERVAL_MS.toLong()); pad!!.dpad(0, 0); Thread.sleep(BUTTON_PRESS_INTERVAL_MS.toLong())
+        }
+
+        assertTappedInOrder(4)
+    }
+
+    @Test
     fun aHeldButtonKeepsItsFingerDownUntilReleased() {
         plugAndMap(VirtualGamepad.Model.XBOX, listOf("BUTTON_A"), ButtonMode.HOLD)
 

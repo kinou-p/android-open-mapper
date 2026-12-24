@@ -16,6 +16,7 @@ import com.kinou.gameassist.data.model.CameraConfig
 import com.kinou.gameassist.data.model.CameraMode
 import com.kinou.gameassist.data.model.ButtonConfig
 import com.kinou.gameassist.data.model.ButtonMode
+import com.kinou.gameassist.engine.GamepadKeys
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.repository.ScreenshotManager
@@ -1686,29 +1687,8 @@ class HudEditorOverlayView(
         invalidate()
     }
 
-    private fun keyCodeToGamepadKey(keyCode: Int): String? = when (keyCode) {
-        KeyEvent.KEYCODE_BUTTON_A -> "BUTTON_A"
-        KeyEvent.KEYCODE_BUTTON_B -> "BUTTON_B"
-        KeyEvent.KEYCODE_BUTTON_X -> "BUTTON_X"
-        KeyEvent.KEYCODE_BUTTON_Y -> "BUTTON_Y"
-        KeyEvent.KEYCODE_BUTTON_L1 -> "BUTTON_L1"
-        KeyEvent.KEYCODE_BUTTON_R1 -> "BUTTON_R1"
-        KeyEvent.KEYCODE_BUTTON_L2 -> "BUTTON_L2"
-        KeyEvent.KEYCODE_BUTTON_R2 -> "BUTTON_R2"
-        KeyEvent.KEYCODE_BUTTON_THUMBL -> "BUTTON_THUMBL"
-        KeyEvent.KEYCODE_BUTTON_THUMBR -> "BUTTON_THUMBR"
-        KeyEvent.KEYCODE_BUTTON_START -> "BUTTON_START"
-        KeyEvent.KEYCODE_BUTTON_SELECT -> "BUTTON_SELECT"
-        KeyEvent.KEYCODE_DPAD_UP -> "DPAD_UP"
-        KeyEvent.KEYCODE_DPAD_DOWN -> "DPAD_DOWN"
-        KeyEvent.KEYCODE_DPAD_LEFT -> "DPAD_LEFT"
-        KeyEvent.KEYCODE_DPAD_RIGHT -> "DPAD_RIGHT"
-        KeyEvent.KEYCODE_BUTTON_1, KeyEvent.KEYCODE_BUTTON_5, KeyEvent.KEYCODE_BUTTON_C -> "BUTTON_PADDLE1"
-        KeyEvent.KEYCODE_BUTTON_2, KeyEvent.KEYCODE_BUTTON_6, KeyEvent.KEYCODE_BUTTON_Z -> "BUTTON_PADDLE2"
-        KeyEvent.KEYCODE_BUTTON_3, KeyEvent.KEYCODE_BUTTON_7 -> "BUTTON_PADDLE3"
-        KeyEvent.KEYCODE_BUTTON_4, KeyEvent.KEYCODE_BUTTON_8 -> "BUTTON_PADDLE4"
-        else -> null
-    }
+    private fun keyCodeToGamepadKey(keyCode: Int, event: KeyEvent?): String? =
+        GamepadKeys.keyCodeToButtonName(keyCode, GamepadKeys.isPlainJoystick(event?.device))
 
     private fun finishLearning() {
         val keys = learnChord.toList()
@@ -1741,7 +1721,7 @@ class HudEditorOverlayView(
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        val keyName = keyCodeToGamepadKey(keyCode)
+        val keyName = keyCodeToGamepadKey(keyCode, event)
         if (keyName != null) {
             if (isLearning && selectedButton != null) {
                 // Assigné au relâchement : maintenir R1 puis appuyer X donne "BUTTON_R1+BUTTON_X"
@@ -1756,7 +1736,7 @@ class HudEditorOverlayView(
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
-        val keyName = keyCodeToGamepadKey(keyCode)
+        val keyName = keyCodeToGamepadKey(keyCode, event)
         if (keyName != null) {
             activeGamepadKeys.remove(keyName)
             if (isLearning && selectedButton != null && learnChord.isNotEmpty()) {
@@ -1810,8 +1790,7 @@ class HudEditorOverlayView(
         liveLsX = if (abs(rawLsX) > 0.08f) rawLsX else 0f
         liveLsY = if (abs(rawLsY) > 0.08f) rawLsY else 0f
 
-        val rawRsX = if (event.getAxisValue(MotionEvent.AXIS_Z) != 0f) event.getAxisValue(MotionEvent.AXIS_Z) else event.getAxisValue(MotionEvent.AXIS_RX)
-        val rawRsY = if (event.getAxisValue(MotionEvent.AXIS_RZ) != 0f) event.getAxisValue(MotionEvent.AXIS_RZ) else event.getAxisValue(MotionEvent.AXIS_RY)
+        val (rawRsX, rawRsY) = GamepadKeys.rightStick(event)
         liveRsX = if (abs(rawRsX) > 0.08f) rawRsX else 0f
         liveRsY = if (abs(rawRsY) > 0.08f) rawRsY else 0f
 

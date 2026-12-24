@@ -30,6 +30,9 @@ object BinaryInputParser {
     const val EV_REL = 0x0002
     const val EV_ABS = 0x0003
 
+    /** BTN_TRIGGER: first button of a plain HID joystick */
+    private const val BTN_JOYSTICK_FIRST = 0x0120
+
     /**
      * Mutable reusable container for parsed event data to avoid GC allocations.
      */
@@ -330,6 +333,11 @@ object BinaryInputParser {
             }
         }
 
+        // Plain HID joysticks (cheap no-brand USB pads): BTN_TRIGGER .. BTN_BASE6, numbered like Android's Generic.kl
+        if (code in BTN_JOYSTICK_FIRST until BTN_JOYSTICK_FIRST + GamepadKeys.JOYSTICK_BUTTONS.size) {
+            return GamepadKeys.JOYSTICK_BUTTONS[code - BTN_JOYSTICK_FIRST]
+        }
+
         // Common D-Pad, Paddle & Trigger Happy mappings
         return when (code) {
             0x0220, 0x0103 -> "DPAD_UP"
@@ -365,7 +373,12 @@ enum class ControllerLayoutType {
     PLAYSTATION_HID_DRIVER,
     NINTENDO_SWITCH,
     GENERIC_BLUETOOTH,
-    GENERIC_USB
+    GENERIC_USB,
+    /**
+     * Cheap no-brand USB pad read as a plain HID joystick (buttons from BTN_TRIGGER, issue #54):
+     * right stick X on ABS_RZ and Y on ABS_Z, like the DragonRise chip most of them use
+     */
+    PLAIN_JOYSTICK
 }
 
 enum class StickRangeMode {

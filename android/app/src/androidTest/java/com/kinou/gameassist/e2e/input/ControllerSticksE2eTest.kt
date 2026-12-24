@@ -89,6 +89,21 @@ class ControllerSticksE2eTest : GameE2eTest<FpsGameActivity, FpsGameView>(FpsGam
     }
 
     @Test
+    fun aCheapUsbJoystickLooksWithItsRightStickAndFiresWithItsR2Button() {
+        // Its right stick is on ABS_RZ (X) / ABS_Z (Y): read as Xbox triggers it would fire instead of looking,
+        // read as a HID pad (Z = X) pushing right would look down (issue #54)
+        val pad = plug(VirtualGamepad.Model.USB_JOYSTICK)
+        assertStays("no walking, looking or firing at rest", forMs = 600) { state().pointersDown == 0 }
+
+        pad.rightStick(1f, 0f)
+        waitFor("the camera to turn right") { state().lookDx > 20f }
+        pad.rightStick(0f, 0f)
+
+        pad.press(VirtualGamepad.JOYSTICK_BUTTONS[7])
+        waitFor("the gun to fire") { state().fireHeld }
+    }
+
+    @Test
     fun aPlayStationPadAtRestDoesNotDriftAndItsStickWalks() {
         // Its sticks rest at 128 of 0..255: read as a 16-bit stick it would walk on its own
         val pad = plug(VirtualGamepad.Model.PLAYSTATION)

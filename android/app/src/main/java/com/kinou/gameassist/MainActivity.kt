@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import com.kinou.gameassist.data.community.CommunityApiClient
 import com.kinou.gameassist.data.language.LanguageManager
 import com.kinou.gameassist.data.model.GameProfile
+import com.kinou.gameassist.engine.GamepadKeys
 import com.kinou.gameassist.data.repository.ProfileRepository
 import com.kinou.gameassist.injector.ShizukuManager
 import com.kinou.gameassist.service.OverlayService
@@ -487,29 +488,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (editorOwnsGamepad) return super.dispatchKeyEvent(event)
-        val btnName = when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_A -> "BUTTON_A"
-            KeyEvent.KEYCODE_BUTTON_B -> "BUTTON_B"
-            KeyEvent.KEYCODE_BUTTON_X -> "BUTTON_X"
-            KeyEvent.KEYCODE_BUTTON_Y -> "BUTTON_Y"
-            KeyEvent.KEYCODE_BUTTON_L1 -> "BUTTON_L1"
-            KeyEvent.KEYCODE_BUTTON_R1 -> "BUTTON_R1"
-            KeyEvent.KEYCODE_BUTTON_L2 -> "BUTTON_L2"
-            KeyEvent.KEYCODE_BUTTON_R2 -> "BUTTON_R2"
-            KeyEvent.KEYCODE_BUTTON_THUMBL -> "BUTTON_THUMBL"
-            KeyEvent.KEYCODE_BUTTON_THUMBR -> "BUTTON_THUMBR"
-            KeyEvent.KEYCODE_BUTTON_START -> "BUTTON_START"
-            KeyEvent.KEYCODE_BUTTON_SELECT -> "BUTTON_SELECT"
-            KeyEvent.KEYCODE_DPAD_UP -> "DPAD_UP"
-            KeyEvent.KEYCODE_DPAD_DOWN -> "DPAD_DOWN"
-            KeyEvent.KEYCODE_DPAD_LEFT -> "DPAD_LEFT"
-            KeyEvent.KEYCODE_DPAD_RIGHT -> "DPAD_RIGHT"
-            KeyEvent.KEYCODE_BUTTON_1, KeyEvent.KEYCODE_BUTTON_5, KeyEvent.KEYCODE_BUTTON_C -> "BUTTON_PADDLE1"
-            KeyEvent.KEYCODE_BUTTON_2, KeyEvent.KEYCODE_BUTTON_6, KeyEvent.KEYCODE_BUTTON_Z -> "BUTTON_PADDLE2"
-            KeyEvent.KEYCODE_BUTTON_3, KeyEvent.KEYCODE_BUTTON_7 -> "BUTTON_PADDLE3"
-            KeyEvent.KEYCODE_BUTTON_4, KeyEvent.KEYCODE_BUTTON_8 -> "BUTTON_PADDLE4"
-            else -> null
-        }
+        val btnName = GamepadKeys.buttonName(event)
 
         if (btnName != null) {
             recordEventTiming()
@@ -534,12 +513,7 @@ class MainActivity : AppCompatActivity() {
             pendingLx = event.getAxisValue(MotionEvent.AXIS_X)
             pendingLy = event.getAxisValue(MotionEvent.AXIS_Y)
 
-            var rx = event.getAxisValue(MotionEvent.AXIS_Z)
-            var ry = event.getAxisValue(MotionEvent.AXIS_RZ)
-            if (rx == 0.0f && ry == 0.0f) {
-                rx = event.getAxisValue(MotionEvent.AXIS_RX)
-                ry = event.getAxisValue(MotionEvent.AXIS_RY)
-            }
+            val (rx, ry) = GamepadKeys.rightStick(event)
             pendingRx = rx
             pendingRy = ry
 
