@@ -315,7 +315,7 @@
     <string name="community_download_error">שגיאת הורדה: %1$s</string>
     <string name="community_vote_error">שגיאה בהצבעה: %1$s</string>
     <string name="cursor_speed">🖱️ מהירות %1$sx</string>
-    <string name="cursor_mode_on">🖱️ סמן פעיל · מהירות %1$sx · D-pad: מהירות · B: יציאה</string>
+    <string name="cursor_mode_on">🖱️ סמן פעיל · מהירות %1$sx · D-pad: מהירות · %2$s: יציאה</string>
     <string name="bug_report_title">דיווח על תקלה</string>
     <string name="bug_report_back">חזרה</string>
     <string name="bug_report_note_label">מה השתבש?</string>
@@ -450,7 +450,12 @@
     <string name="visual_stick_position">🕹️ מיקום סטיק ימני (RS): %1$d%%</string>
     <string name="visual_stick_output">פלט: %1$d%%</string>
     <string name="err_apk_package_mismatch">חבילת היעד של ה-APK‏ (%1$s) אינה תואמת לאפליקציה הנוכחית (%2$s).</string>
-    <string name="cursor_speed_setting_title">🖱️ מהירות סמן וירטואלי (L3+R3)</string>
+    <string name="cursor_speed_setting_title">🖱️ מהירות סמן וירטואלי</string>
+    <string name="cursor_shortcut_title">🖱️ קיצור הסמן</string>
+    <string name="cursor_shortcut_desc">הכפתורים שמפעילים ומכבים את הסמן הווירטואלי. בחרו קיצור אחר, או כבוי, אם המשחק משתמש ב-L3 + R3 יחד. בסרגל השכבה תמיד יש כפתור סמן.</string>
+    <string name="cursor_shortcut_off">כבוי</string>
+    <string name="cursor_click_title">כפתור לחיצה של הסמן</string>
+    <string name="cursor_exit_title">כפתור יציאה מהסמן</string>
     <string name="moba_section_title">כפתורי כיוון MOBA</string>
     <string name="moba_section_desc">כפתורים עם תפקיד כיוון (מוגדר בעורך ה-HUD): החזק כדי ללחוץ על ג\'ויסטיק הכיוון במשחק, הזז את המקל הימני כדי לכוון, ושחרר כדי לירות.</string>
     <string name="moba_aim_radius_label">טווח כיוון (מרחק גרירה)</string>

@@ -4,6 +4,29 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class CursorShortcut(val buttons: Set<String>) {
+    @SerialName("l3_r3")
+    L3_R3(setOf("BUTTON_THUMBL", "BUTTON_THUMBR")),
+
+    @SerialName("select_r3")
+    SELECT_R3(setOf("BUTTON_SELECT", "BUTTON_THUMBR")),
+
+    @SerialName("off")
+    OFF(emptySet());
+
+    companion object {
+        /** Buttons offered for the cursor's click and exit: never a D-pad, it changes the cursor speed. */
+        val CURSOR_BUTTONS = listOf(
+            "BUTTON_A", "BUTTON_B", "BUTTON_X", "BUTTON_Y",
+            "BUTTON_L1", "BUTTON_R1", "BUTTON_L2", "BUTTON_R2"
+        )
+
+        /** "BUTTON_B" -> "B", as printed on the controller. */
+        fun label(button: String) = button.removePrefix("BUTTON_")
+    }
+}
+
+@Serializable
 data class GameSettings(
     @SerialName("polling_rate_hz")
     var pollingRateHz: Int = 120,
@@ -29,6 +52,18 @@ data class GameSettings(
     // Vitesse du curseur virtuel (L3+R3), réglable en jeu avec le D-pad
     @SerialName("cursor_speed")
     var cursorSpeed: Float = 1.0f,
+
+    // Buttons that turn the virtual cursor on and off. Games that use L3 + R3 together (GTA's
+    // focus) need another shortcut, or none: the overlay toolbar still has the cursor button.
+    @SerialName("cursor_shortcut")
+    var cursorShortcut: CursorShortcut = CursorShortcut.L3_R3,
+
+    // In cursor mode: the button that touches the screen, and the one that leaves cursor mode
+    @SerialName("cursor_click_button")
+    var cursorClickButton: String = "BUTTON_A",
+
+    @SerialName("cursor_exit_button")
+    var cursorExitButton: String = "BUTTON_B",
 
     // MOBA buttons (aim_joystick role): drag range (fraction of the screen height)
     // and right-stick deadzone

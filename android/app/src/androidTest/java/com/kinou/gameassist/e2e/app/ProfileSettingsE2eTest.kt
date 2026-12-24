@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.espresso.Espresso
@@ -23,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.kinou.gameassist.MainActivity
 import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.CameraConfig
+import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GameProfile
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -30,6 +32,7 @@ import com.kinou.gameassist.data.repository.ProfileRepository
 import com.kinou.gameassist.e2e.Profiles
 import com.kinou.gameassist.e2e.waitFor
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -122,5 +125,31 @@ class ProfileSettingsE2eTest {
         reopenEditor()
         clickSwitchOf(R.string.invert_y_title)
         waitFor("a second tap turns it back off, so it was shown on") { saved()?.camera?.invertY == false }
+    }
+
+    /** The [label] choice of the row just under [titleId] (the click and exit rows both have "R2"). */
+    private fun clickChoiceUnder(titleId: Int, label: String) {
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText(text(titleId)))
+        // positionInRoot, not boundsInRoot: the row may still be below the screen, where bounds are clipped
+        val titleY = rule.onNodeWithText(text(titleId)).fetchSemanticsNode().positionInRoot.y
+        val choices = rule.onAllNodesWithText(label)
+        val nodes = choices.fetchSemanticsNodes()
+        val below = nodes.indices.filter { nodes[it].positionInRoot.y > titleY }.minBy { nodes[it].positionInRoot.y }
+        choices[below].performScrollTo().performClick()
+    }
+
+    @Test
+    fun theCursorShortcutAndButtonsAreSaved() {
+        rule.onNodeWithText(text(R.string.tab_movement_title)).performClick()
+
+        clickChoiceUnder(R.string.cursor_shortcut_title, text(R.string.cursor_shortcut_off))
+        waitFor("the shortcut to be off") { saved()?.settings?.cursorShortcut == CursorShortcut.OFF }
+
+        clickChoiceUnder(R.string.cursor_click_title, "R2")
+        waitFor("R2 to be the click") { saved()?.settings?.cursorClickButton == "BUTTON_R2" }
+
+        clickChoiceUnder(R.string.cursor_exit_title, "Y")
+        waitFor("Y to be the exit") { saved()?.settings?.cursorExitButton == "BUTTON_Y" }
+        assertEquals("the click is still R2", "BUTTON_R2", saved()?.settings?.cursorClickButton)
     }
 }

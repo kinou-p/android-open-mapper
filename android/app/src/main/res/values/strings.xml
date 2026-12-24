@@ -336,7 +336,7 @@
     <string name="community_download_error">Download error: %1$s</string>
     <string name="community_vote_error">Vote error: %1$s</string>
     <string name="cursor_speed">🖱️ Speed %1$sx</string>
-    <string name="cursor_mode_on">🖱️ Cursor ON · Speed %1$sx · D-pad: speed · B: exit</string>
+    <string name="cursor_mode_on">🖱️ Cursor ON · Speed %1$sx · D-pad: speed · %2$s: exit</string>
     <!-- Bug report / diagnostics export -->
     <string name="bug_report_title">Report a bug</string>
     <string name="bug_report_back">Back</string>
@@ -479,7 +479,12 @@
     <string name="visual_stick_position">🕹️ Stick RS Position: %1$d%%</string>
     <string name="visual_stick_output">Output: %1$d%%</string>
     <string name="err_apk_package_mismatch">The APK target package (%1$s) does not match the current app (%2$s).</string>
-    <string name="cursor_speed_setting_title">🖱️ Virtual Cursor Speed (L3+R3)</string>
+    <string name="cursor_speed_setting_title">🖱️ Virtual Cursor Speed</string>
+    <string name="cursor_shortcut_title">🖱️ Cursor shortcut</string>
+    <string name="cursor_shortcut_desc">Buttons that turn the virtual cursor on and off. Pick another one, or Off, if the game uses L3 + R3 together. The overlay toolbar always has the cursor button.</string>
+    <string name="cursor_shortcut_off">Off</string>
+    <string name="cursor_click_title">Cursor click button</string>
+    <string name="cursor_exit_title">Cursor exit button</string>
     <string name="moba_section_title">MOBA aim buttons</string>
     <string name="moba_section_desc">Buttons with the Aim role (set in the HUD editor): hold to press the game aim joystick, move the right stick to aim, release to fire.</string>
     <string name="moba_aim_radius_label">Aim range (drag distance)</string>

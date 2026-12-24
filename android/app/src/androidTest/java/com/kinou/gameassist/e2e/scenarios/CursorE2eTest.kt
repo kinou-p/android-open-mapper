@@ -2,6 +2,8 @@ package com.kinou.gameassist.e2e.scenarios
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kinou.gameassist.data.model.ButtonMode
+import com.kinou.gameassist.data.model.CursorShortcut
+import com.kinou.gameassist.data.model.GameSettings
 import com.kinou.gameassist.e2e.E2eRig
 import com.kinou.gameassist.e2e.GameE2eTest
 import com.kinou.gameassist.e2e.Profiles
@@ -73,6 +75,23 @@ class CursorE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGameActivity:
         rig.tap("BUTTON_X")
 
         waitFor("the mapped X taps its cell again") { game.snapshotState().taps == listOf(0) }
+    }
+
+    @Test
+    fun theProfileCanPickOtherCursorButtons() {
+        val settings = GameSettings(cursorShortcut = CursorShortcut.SELECT_R3, cursorClickButton = "BUTTON_R2", cursorExitButton = "BUTTON_Y")
+        val rig = startEngine(Profiles.profile("cursor", emptyList(), settings = settings))
+        rig.press("BUTTON_SELECT")
+        rig.press("BUTTON_THUMBR")
+        waitFor("cursor mode on") { rig.engine.isCursorMode }
+        rig.release("BUTTON_THUMBR")
+        rig.release("BUTTON_SELECT")
+
+        rig.tap("BUTTON_R2")
+        waitFor("R2 taps under the cursor") { game.snapshotState().taps == listOf(TapLayout.COLS + 2) }
+
+        rig.tap("BUTTON_Y")
+        waitFor("Y leaves cursor mode") { !rig.engine.isCursorMode }
     }
 
     @Test

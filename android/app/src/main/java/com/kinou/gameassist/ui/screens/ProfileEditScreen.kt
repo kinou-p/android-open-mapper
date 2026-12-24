@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.CameraMode
+import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.model.GyroActivation
 import com.kinou.gameassist.data.model.ResponseCurve
@@ -91,6 +92,9 @@ fun ProfileEditScreen(
     var jiggleSpeed by remember(profile.id) { mutableFloatStateOf(profile.joystick.jiggleSpeed) }
     // Vitesse du curseur virtuel (L3+R3) : même valeur que le D-pad en jeu, bornée par CursorSpeed.
     var cursorSpeed by remember(profile.id) { mutableFloatStateOf(CursorSpeed.coerce(profile.settings.cursorSpeed)) }
+    var cursorShortcut by remember(profile.id) { mutableStateOf(profile.settings.cursorShortcut) }
+    var cursorClickButton by remember(profile.id) { mutableStateOf(profile.settings.cursorClickButton) }
+    var cursorExitButton by remember(profile.id) { mutableStateOf(profile.settings.cursorExitButton) }
     var aimRadius by remember(profile.id) { mutableFloatStateOf(AimSettings.coerceRadius(profile.settings.aimRadius)) }
     var aimDeadzone by remember(profile.id) { mutableFloatStateOf(AimSettings.coerceDeadzone(profile.settings.aimDeadzone)) }
     var responseCurve by remember(profile.id) { mutableStateOf(profile.camera.responseCurve) }
@@ -281,36 +285,16 @@ fun ProfileEditScreen(
 
                         // Right stick: swipe camera or second joystick (twin-stick games, issue #29)
                         Text(stringResource(R.string.right_stick_mode_title), color = TextSecondary, fontSize = 13.sp)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
+                        ChoiceRow(
+                            options = listOf(
                                 CameraMode.SWIPE to stringResource(R.string.right_stick_mode_swipe),
                                 CameraMode.JOYSTICK to stringResource(R.string.right_stick_mode_joystick)
-                            ).forEach { (m, title) ->
-                                val active = cameraMode == m
-                                Button(
-                                    onClick = {
-                                        cameraMode = m
-                                        profile.camera.mode = m
-                                        onSave()
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (active) NeonCyan else DarkCardBorder
-                                    ),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        title,
-                                        color = if (active) DarkBackground else TextPrimary,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
+                            ),
+                            selected = cameraMode
+                        ) {
+                            cameraMode = it
+                            profile.camera.mode = it
+                            onSave()
                         }
                         if (cameraMode == CameraMode.JOYSTICK) {
                             Text(stringResource(R.string.right_stick_joystick_desc), color = TextSecondary, fontSize = 11.sp)
@@ -1099,6 +1083,35 @@ fun ProfileEditScreen(
                             onValueChangeFinished = { onSave() }
                         )
 
+                        // Games that use L3 + R3 themselves (GTA's focus) need another shortcut or none
+                        Text(stringResource(R.string.cursor_shortcut_title), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.cursor_shortcut_desc), color = TextSecondary, fontSize = 11.sp)
+                        ChoiceRow(
+                            options = listOf(
+                                CursorShortcut.L3_R3 to "L3 + R3",
+                                CursorShortcut.SELECT_R3 to "Select + R3",
+                                CursorShortcut.OFF to stringResource(R.string.cursor_shortcut_off)
+                            ),
+                            selected = cursorShortcut
+                        ) {
+                            cursorShortcut = it
+                            profile.settings.cursorShortcut = it
+                            onSave()
+                        }
+                        val cursorButtons = CursorShortcut.CURSOR_BUTTONS.map { it to CursorShortcut.label(it) }
+                        Text(stringResource(R.string.cursor_click_title), color = TextSecondary, fontSize = 13.sp)
+                        ChoiceRow(cursorButtons, selected = cursorClickButton) {
+                            cursorClickButton = it
+                            profile.settings.cursorClickButton = it
+                            onSave()
+                        }
+                        Text(stringResource(R.string.cursor_exit_title), color = TextSecondary, fontSize = 13.sp)
+                        ChoiceRow(cursorButtons, selected = cursorExitButton) {
+                            cursorExitButton = it
+                            profile.settings.cursorExitButton = it
+                            onSave()
+                        }
+
                         // MOBA aim buttons (role "Aim" in the HUD editor): drag range and stick deadzone.
                         HorizontalDivider(color = DarkCardBorder.copy(alpha = 0.5f), thickness = 1.dp)
                         Text(stringResource(R.string.moba_section_title), fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
@@ -1413,6 +1426,35 @@ fun ProfileEditScreen(
                 showPackageDialog = false
             }
         )
+    }
+}
+
+/** One button per option on a row; the [selected] one is lit. */
+@Composable
+private fun <T> ChoiceRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        options.forEach { (value, title) ->
+            val active = selected == value
+            Button(
+                onClick = { onSelect(value) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (active) NeonCyan else DarkCardBorder
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    title,
+                    color = if (active) DarkBackground else TextPrimary,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                    fontSize = 11.sp
+                )
+            }
+        }
     }
 }
 

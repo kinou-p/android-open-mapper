@@ -7,6 +7,7 @@ import com.kinou.gameassist.data.model.ButtonConfig
 import com.kinou.gameassist.data.model.ButtonMode
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.CameraConfig
+import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GameProfile
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -136,6 +137,9 @@ class ProfileStorageTest {
         assertEquals(DEFAULT_GAME_PROFILE.joystick, old.joystick)
         assertEquals(ButtonMode.HOLD, old.buttons.single().mode)
         assertEquals(ButtonRole.NORMAL, old.buttons.single().role)
+        assertEquals("the cursor keeps L3 + R3, A and B", CursorShortcut.L3_R3, old.settings.cursorShortcut)
+        assertEquals("BUTTON_A", old.settings.cursorClickButton)
+        assertEquals("BUTTON_B", old.settings.cursorExitButton)
     }
 
     @Test
@@ -162,6 +166,10 @@ class ProfileStorageTest {
         assertEquals(
             listOf("\"normal\"", "\"fire\"", "\"reload\"", "\"ads\"", "\"toggle_recoil\"", "\"toggle_strafe\"", "\"switch_profile\"", "\"aim_joystick\""),
             ButtonRole.values().map { json.encodeToString(it) }
+        )
+        assertEquals(
+            listOf("\"l3_r3\"", "\"select_r3\"", "\"off\""),
+            CursorShortcut.values().map { json.encodeToString(it) }
         )
         val saved = json.encodeToString(sample())
         listOf("\"id\"", "\"name\"", "\"description\"", "\"package_name\"", "\"joystick\"", "\"camera\"", "\"buttons\"", "\"settings\"", "\"custom_screenshot_path\"", "\"gamepad_button\"", "\"rapid_fire_rate_hz\"").forEach {

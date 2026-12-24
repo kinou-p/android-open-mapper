@@ -2,6 +2,8 @@ package com.kinou.gameassist.e2e.input
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kinou.gameassist.data.model.ButtonMode
+import com.kinou.gameassist.data.model.CursorShortcut
+import com.kinou.gameassist.data.model.GameSettings
 import com.kinou.gameassist.data.model.JoystickConfig
 import com.kinou.gameassist.e2e.GameE2eTest
 import com.kinou.gameassist.e2e.Profiles
@@ -125,6 +127,29 @@ class ControllerButtonsE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGa
         pad!!.release(BTN_SOUTH)
         waitFor("the finger to lift") { game.snapshotState().pointersDown == 0 }
         assertEquals(listOf(0), game.snapshotState().taps)
+    }
+
+    @Test
+    fun withTheCursorShortcutOffBothSticksStayPressedInTheGame() {
+        // GTA's focus holds L3 + R3: with the default shortcut the app would take them for the cursor
+        val plugged = VirtualGamepad(VirtualGamepad.Model.XBOX).also { pad = it }
+        val buttons = listOf("BUTTON_THUMBL", "BUTTON_THUMBR").mapIndexed { i, key ->
+            Profiles.button("b_$key", key, TapLayout.cellX(i), TapLayout.cellY(i), ButtonMode.HOLD)
+        }
+        val rig = startEngine(
+            Profiles.profile("pad", buttons, joystick = noKeepAlive, settings = GameSettings(cursorShortcut = CursorShortcut.OFF)),
+            readController = true
+        )
+        plugged.waitUntilReadByOpenMapper()
+
+        plugged.press(BTN_THUMBL)
+        plugged.press(BTN_THUMBR)
+
+        waitFor("both fingers down") { game.snapshotState().pointersDown == 2 }
+        assertStays("no cursor") { !rig.engine.isCursorMode && game.snapshotState().pointersDown == 2 }
+        plugged.release(BTN_THUMBR)
+        plugged.release(BTN_THUMBL)
+        waitFor("both fingers lifted") { game.snapshotState().pointersDown == 0 }
     }
 
     @Test
