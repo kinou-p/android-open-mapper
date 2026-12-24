@@ -95,7 +95,7 @@ class Ps5ControllerModeE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGa
         .firstOrNull { it.name == DualSenseMapping.NAME }
 
     /** The kernel node of OpenMapper's DualSense: the one at its own location. */
-    private fun dualSenseNode(): String? = shell("getevent -p").split("add device")
+    private fun dualSenseNode(): String? = shell("getevent -pi").split("add device")
         .firstOrNull { "\"${DualSenseMapping.PORT}\"" in it }
         ?.let { Regex("""(/dev/input/event\d+)""").find(it)?.groupValues?.get(1) }
 
@@ -136,6 +136,17 @@ class Ps5ControllerModeE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGa
         waitFor("the DualSense node") { dualSenseNode()?.also { node = it } != null }
         waitFor("the real pad taken exclusively") { rig.engine.linuxReader.exclusiveApkPath == apk }
         waitFor("OpenMapper to read the real pad") { openMapperReads(xbox.node) }
+        // The grabbing reader is listed before app_process has started reading: a press sent now
+        // would be lost. A stick nudge the engine sees proves it reads.
+        var nudge = 0.5f
+        waitFor("the engine to see the real pad") {
+            nudge = if (nudge == 0.5f) 0.7f else 0.5f // a new value each time: the kernel drops repeats
+            xbox.leftStick(nudge, 0f)
+            Thread.sleep(100)
+            rig.engine.lx > 0.4f
+        }
+        xbox.leftStick(0f, 0f)
+        waitFor("the stick back in the centre") { rig.engine.lx == 0f }
 
         val events = listen(node!!)
         Thread.sleep(500) // getevent start-up

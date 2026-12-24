@@ -335,9 +335,11 @@ class LinuxInputReader(
             try {
                 var content: String? = null
 
-                // 1. Primary: Use `getevent -p` (UID 2000 ADB via Shizuku) which works reliably on all Android versions
+                // 1. Primary: Use `getevent -p` (UID 2000 ADB via Shizuku) which works reliably on all Android versions.
+                // `-i` adds bus, vendor and location: PS5 controller mode needs the vendor (a real
+                // PlayStation pad is left alone) and the location (its own virtual DualSense is skipped).
                 try {
-                    val proc = spawnShizukuProcess(arrayOf("getevent", "-p"))
+                    val proc = spawnShizukuProcess(arrayOf("getevent", "-pi"))
                     if (proc != null) {
                         try {
                             content = readProcessWithTimeout(proc)
@@ -389,7 +391,20 @@ class LinuxInputReader(
             return nodes
         }
 
-        internal fun parseGamepadNodeInfo(block: String): GamepadNodeInfo? {
+        /**
+         * The device info lines `getevent -pi` adds to `getevent -p` (bus, vendor, product, version,
+         * location, id). Dropped before the name heuristics below, which were tuned on `-p`: every
+         * `uinput` device has "uinput" in its location, which would hide the test pads and any
+         * remapper's virtual pad.
+         */
+        private val GETEVENT_INFO_LINE = Regex("""^\s*(bus:|vendor\s|product\s|version[\s:]|location:|id:).*$""")
+
+        internal fun parseGamepadNodeInfo(fullBlock: String): GamepadNodeInfo? {
+            // OpenMapper's own virtual DualSense (PS5 controller mode): never read it back
+            if (DualSenseMapping.PORT in fullBlock) return null
+            val vendorId = VENDOR_REGEX.find(fullBlock)?.groupValues?.get(1)?.toIntOrNull(16)
+            val block = fullBlock.lines().filterNot { GETEVENT_INFO_LINE.matches(it) }.joinToString("\n")
+
             val isVirtualOrInternal = block.contains("uinput", ignoreCase = true) ||
                                       block.contains("xiaomi", ignoreCase = true) ||
                                       block.contains("touchscreen", ignoreCase = true) ||
@@ -532,7 +547,7 @@ class LinuxInputReader(
                 isBluetooth = isBluetooth,
                 absAxes = parseAbsAxisLines(block),
                 absRanges = parseAbsRanges(block),
-                vendorId = VENDOR_REGEX.find(block)?.groupValues?.get(1)?.toIntOrNull(16)
+                vendorId = vendorId
             )
         }
     }

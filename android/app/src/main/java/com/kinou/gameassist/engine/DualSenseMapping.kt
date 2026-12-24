@@ -15,8 +15,8 @@ object DualSenseMapping {
     const val NAME = "Sony Interactive Entertainment Wireless Controller"
 
     /**
-     * Physical location of the virtual pad. It contains "uinput", which [LinuxInputReader] skips,
-     * so OpenMapper never reads its own virtual pad back.
+     * Physical location of the virtual pad (`location:` in `getevent -pi`, `Phys=` in /proc):
+     * [LinuxInputReader] skips the device that has it, so OpenMapper never reads its own pad back.
      */
     const val PORT = "openmapper-uinput-dualsense"
 

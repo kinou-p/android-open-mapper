@@ -212,6 +212,21 @@ class DualSenseMappingTest {
     KEY (0001): 0130  0131  0133  0134
 """
         assertEquals(0x054c, LinuxInputReader.parseGamepadNodeInfo(getevent)!!.vendorId)
+        // Any uinput pad gets a "uinput:..." location: only OpenMapper's own one is skipped
+        val uinputXbox = """add device 1: /dev/input/event13
+  bus:      0003
+  vendor    045e
+  product   028e
+  version   0001
+  name:     "OM Test Xbox 360 Controller"
+  location: "uinput:1:1118:654"
+  id:       ""
+  version:  1.0.1
+  events:
+    KEY (0001): 0130  0131
+    ABS (0003): 0000  : value 0, min -32768, max 32767, fuzz 0, flat 0, resolution 0
+"""
+        assertEquals(0x045e, LinuxInputReader.parseGamepadNodeInfo(uinputXbox)!!.vendorId)
         val proc = """I: Bus=0003 Vendor=045e Product=02ea Version=0301
 N: Name="Microsoft X-Box One S pad"
 H: Handlers=event7 js0
