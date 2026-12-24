@@ -327,7 +327,7 @@
     <string name="gamepad_rumble_not_supported">Vibração não suportada por este controle</string>
     <string name="gamepad_none_connected">Nenhum controle conectado</string>
     <string name="cursor_speed">🖱️ Velocidade %1$sx</string>
-    <string name="cursor_mode_on">🖱️ Cursor ATIVO · Velocidade %1$sx · D-pad: velocidade · B: sair</string>
+    <string name="cursor_mode_on">🖱️ Cursor ATIVO · Velocidade %1$sx · D-pad: velocidade · %2$s: sair</string>
     <!-- Bug report / diagnostics export -->
     <string name="bug_report_title">Reportar um erro</string>
     <string name="bug_report_back">Voltar</string>
@@ -479,7 +479,13 @@
     <string name="visual_stick_position">🕹️ Posição do stick RS: %1$d%%</string>
     <string name="visual_stick_output">Saída: %1$d%%</string>
     <string name="err_apk_package_mismatch">O pacote de destino do APK (%1$s) não corresponde à aplicação atual (%2$s).</string>
-    <string name="cursor_speed_setting_title">🖱️ Velocidade do cursor virtual (L3+R3)</string>
+    <string name="cursor_speed_setting_title">🖱️ Velocidade do cursor virtual</string>
+    <string name="cursor_shortcut_title">🖱️ Atalho do cursor</string>
+    <string name="cursor_shortcut_desc">Segure dois botões juntos para ligar e desligar o cursor virtual. Escolha outros botões, ou desligue, se o jogo usa L3 + R3 juntos. A barra da sobreposição sempre tem o botão do cursor.</string>
+    <string name="cursor_shortcut_first">Primeiro botão</string>
+    <string name="cursor_shortcut_second">Segundo botão</string>
+    <string name="cursor_click_title">Botão de clique do cursor</string>
+    <string name="cursor_exit_title">Botão para sair do cursor</string>
     <string name="moba_section_title">Botões de mira MOBA</string>
     <string name="moba_section_desc">Botões com a função Mirar (definida no editor HUD): segure para pressionar o joystick de mira do jogo, mova o analógico direito para mirar e solte para atirar.</string>
     <string name="moba_aim_radius_label">Alcance da mira (distância de arrasto)</string>

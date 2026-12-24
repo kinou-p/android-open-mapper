@@ -136,6 +136,9 @@ class ProfileStorageTest {
         assertEquals(DEFAULT_GAME_PROFILE.joystick, old.joystick)
         assertEquals(ButtonMode.HOLD, old.buttons.single().mode)
         assertEquals(ButtonRole.NORMAL, old.buttons.single().role)
+        assertEquals("the cursor keeps L3 + R3, A and B", listOf("BUTTON_THUMBL", "BUTTON_THUMBR"), old.settings.cursorShortcut)
+        assertEquals("BUTTON_A", old.settings.cursorClickButton)
+        assertEquals("BUTTON_B", old.settings.cursorExitButton)
     }
 
     @Test
@@ -163,7 +166,8 @@ class ProfileStorageTest {
             listOf("\"normal\"", "\"fire\"", "\"reload\"", "\"ads\"", "\"toggle_recoil\"", "\"toggle_strafe\"", "\"switch_profile\"", "\"aim_joystick\""),
             ButtonRole.values().map { json.encodeToString(it) }
         )
-        val saved = json.encodeToString(sample())
+        val saved = json.encodeToString(sample().apply { settings.cursorShortcut = listOf("BUTTON_L1", "BUTTON_R1") })
+        assertTrue("the shortcut is saved by button name", saved.contains("\"cursor_shortcut\":[\"BUTTON_L1\",\"BUTTON_R1\"]"))
         listOf("\"id\"", "\"name\"", "\"description\"", "\"package_name\"", "\"joystick\"", "\"camera\"", "\"buttons\"", "\"settings\"", "\"custom_screenshot_path\"", "\"gamepad_button\"", "\"rapid_fire_rate_hz\"").forEach {
             assertTrue("$it is saved", saved.contains(it))
         }

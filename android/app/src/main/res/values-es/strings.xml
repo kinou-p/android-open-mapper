@@ -327,7 +327,7 @@
     <string name="gamepad_rumble_not_supported">Vibración no soportada por este mando</string>
     <string name="gamepad_none_connected">Ningún mando conectado</string>
     <string name="cursor_speed">🖱️ Velocidad %1$sx</string>
-    <string name="cursor_mode_on">🖱️ Cursor ACTIVO · Velocidad %1$sx · D-pad: velocidad · B: salir</string>
+    <string name="cursor_mode_on">🖱️ Cursor ACTIVO · Velocidad %1$sx · D-pad: velocidad · %2$s: salir</string>
     <!-- Bug report / diagnostics export -->
     <string name="bug_report_title">Informar de un error</string>
     <string name="bug_report_back">Atrás</string>
@@ -479,7 +479,13 @@
     <string name="visual_stick_position">🕹️ Posición del stick RS: %1$d%%</string>
     <string name="visual_stick_output">Salida: %1$d%%</string>
     <string name="err_apk_package_mismatch">El paquete de destino del APK (%1$s) no coincide con la aplicación actual (%2$s).</string>
-    <string name="cursor_speed_setting_title">🖱️ Velocidad del cursor virtual (L3+R3)</string>
+    <string name="cursor_speed_setting_title">🖱️ Velocidad del cursor virtual</string>
+    <string name="cursor_shortcut_title">🖱️ Atajo del cursor</string>
+    <string name="cursor_shortcut_desc">Mantén dos botones a la vez para activar y desactivar el cursor virtual. Elige otros botones, o desactívalo, si el juego usa L3 + R3 a la vez. La barra de la superposición siempre tiene el botón del cursor.</string>
+    <string name="cursor_shortcut_first">Primer botón</string>
+    <string name="cursor_shortcut_second">Segundo botón</string>
+    <string name="cursor_click_title">Botón de clic del cursor</string>
+    <string name="cursor_exit_title">Botón para salir del cursor</string>
     <string name="moba_section_title">Botones de apuntado MOBA</string>
     <string name="moba_section_desc">Botones con el rol Apuntar (se define en el editor HUD): mantén para pulsar el joystick de apuntado del juego, mueve el stick derecho para apuntar y suelta para disparar.</string>
     <string name="moba_aim_radius_label">Alcance de apuntado (distancia de arrastre)</string>

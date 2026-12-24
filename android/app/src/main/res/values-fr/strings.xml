@@ -318,7 +318,7 @@
     <string name="visual_editor_no_screenshot_hint">📸 Touchez « Importer Capture » pour charger une capture d\'écran de votre jeu et disposer vos touches dessus !</string>
     <string name="visual_editor_bg_opacity">Fond : %1$d%%</string>
     <string name="cursor_speed">🖱️ Vitesse %1$sx</string>
-    <string name="cursor_mode_on">🖱️ Curseur ACTIF · Vitesse %1$sx · D-pad : vitesse · B : quitter</string>
+    <string name="cursor_mode_on">🖱️ Curseur ACTIF · Vitesse %1$sx · D-pad : vitesse · %2$s : quitter</string>
     <!-- Bug report / diagnostics export -->
     <string name="bug_report_title">Signaler un bug</string>
     <string name="bug_report_back">Retour</string>
@@ -477,7 +477,13 @@
     <string name="visual_stick_position">🕹️ Position Stick RS : %1$d%%</string>
     <string name="visual_stick_output">Sortie : %1$d%%</string>
     <string name="err_apk_package_mismatch">Le package cible de l\'APK (%1$s) ne correspond pas à l\'application courante (%2$s).</string>
-    <string name="cursor_speed_setting_title">🖱️ Vitesse du curseur virtuel (L3+R3)</string>
+    <string name="cursor_speed_setting_title">🖱️ Vitesse du curseur virtuel</string>
+    <string name="cursor_shortcut_title">🖱️ Raccourci du curseur</string>
+    <string name="cursor_shortcut_desc">Maintenez deux boutons ensemble pour activer et désactiver le curseur virtuel. Choisissez d\'autres boutons, ou désactivez-le, si le jeu utilise L3 + R3 ensemble. La barre de la surcouche garde toujours le bouton du curseur.</string>
+    <string name="cursor_shortcut_first">Premier bouton</string>
+    <string name="cursor_shortcut_second">Deuxième bouton</string>
+    <string name="cursor_click_title">Bouton de clic du curseur</string>
+    <string name="cursor_exit_title">Bouton pour quitter le curseur</string>
     <string name="moba_section_title">Boutons de visée MOBA</string>
     <string name="moba_section_desc">Boutons au rôle Viser (défini dans léditeur HUD) : maintenir pour appuyer sur le joystick de visée du jeu, bouger le stick droit pour viser, relâcher pour tirer.</string>
     <string name="moba_aim_radius_label">Portée de visée (distance de glissement)</string>
