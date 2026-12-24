@@ -709,13 +709,7 @@ class GamepadEngine(
         ly = event.getAxisValue(MotionEvent.AXIS_Y)
 
         // 2. Right Stick (Camera)
-        var newRx = event.getAxisValue(MotionEvent.AXIS_Z)
-        var newRy = event.getAxisValue(MotionEvent.AXIS_RZ)
-        if (newRx == 0.0f && newRy == 0.0f) {
-            // Some controllers use RX / RY
-            newRx = event.getAxisValue(MotionEvent.AXIS_RX)
-            newRy = event.getAxisValue(MotionEvent.AXIS_RY)
-        }
+        val (newRx, newRy) = GamepadKeys.rightStick(event)
         rx = newRx
         ry = newRy
 

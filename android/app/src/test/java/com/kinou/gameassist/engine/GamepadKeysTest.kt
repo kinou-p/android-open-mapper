@@ -1,6 +1,7 @@
 package com.kinou.gameassist.engine
 
 import android.view.KeyEvent
+import android.view.MotionEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -42,6 +43,24 @@ class GamepadKeysTest {
         assertEquals("BUTTON_PADDLE2", GamepadKeys.keyCodeToButtonName(KeyEvent.KEYCODE_BUTTON_2))
         assertEquals("BUTTON_PADDLE3", GamepadKeys.keyCodeToButtonName(KeyEvent.KEYCODE_BUTTON_3))
         assertEquals("BUTTON_PADDLE4", GamepadKeys.keyCodeToButtonName(KeyEvent.KEYCODE_BUTTON_4))
+    }
+
+    @Test
+    fun aPlainJoystickRightStickIsXOnRzAndYOnZ() {
+        // Same order as the raw reader (PLAIN_JOYSTICK), so the tester and the editor agree with the game (issue #54)
+        val axes = mapOf(MotionEvent.AXIS_Z to 0.2f, MotionEvent.AXIS_RZ to 0.9f)
+
+        assertEquals(0.9f to 0.2f, GamepadKeys.rightStick(plainJoystick = true) { axes[it] ?: 0f })
+        assertEquals(0.2f to 0.9f, GamepadKeys.rightStick(plainJoystick = false) { axes[it] ?: 0f })
+    }
+
+    @Test
+    fun aPadWithItsRightStickOnRxRyStillWorks() {
+        val axes = mapOf(MotionEvent.AXIS_RX to -0.5f, MotionEvent.AXIS_RY to 0.7f)
+
+        listOf(true, false).forEach { plain ->
+            assertEquals(-0.5f to 0.7f, GamepadKeys.rightStick(plain) { axes[it] ?: 0f })
+        }
     }
 
     @Test

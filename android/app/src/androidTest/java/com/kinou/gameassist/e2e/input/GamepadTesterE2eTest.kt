@@ -1,6 +1,9 @@
 package com.kinou.gameassist.e2e.input
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -14,6 +17,7 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /** The Diagnostic tester shows what a plugged-in controller does, through Android own input events. */
 @RunWith(AndroidJUnit4::class)
@@ -72,5 +76,26 @@ class GamepadTesterE2eTest {
         pad.press(VirtualGamepad.JOYSTICK_BUTTONS[1])
 
         waitForText("A + B")
+    }
+
+    @Test
+    fun aCheapUsbJoystickRightStickMovesTheRightWay() {
+        // Its right stick is X on ABS_RZ and Y on ABS_Z: the tester must show the same as the game (issue #54)
+        val pad = plugAndOpenTheTester(VirtualGamepad.Model.USB_JOYSTICK)
+
+        pad.rightStick(1f, 0f)
+        waitForStick(R.string.stick_right) { x, y -> x > 0.5f && abs(y) < 0.5f }
+
+        pad.rightStick(0f, 1f)
+        waitForStick(R.string.stick_right) { x, y -> abs(x) < 0.5f && y > 0.5f }
+    }
+
+    /** Waits until the tester's stick shows a position that [matches]; it reads out as "x, y". */
+    private fun waitForStick(title: Int, matches: (Float, Float) -> Boolean) = rule.waitUntil(10_000) {
+        rule.onAllNodesWithContentDescription(context.getString(title)).fetchSemanticsNodes().any { node ->
+            val (x, y) = node.config.getOrNull(SemanticsProperties.StateDescription)
+                ?.split(", ")?.map { it.toFloat() } ?: return@any false
+            matches(x, y)
+        }
     }
 }
