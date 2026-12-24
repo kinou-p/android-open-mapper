@@ -3,6 +3,7 @@ package com.kinou.gameassist.engine
 import com.kinou.gameassist.data.model.ButtonConfig
 import com.kinou.gameassist.data.model.ButtonMode
 import com.kinou.gameassist.data.model.ButtonRole
+import com.kinou.gameassist.data.model.GameSettings
 import com.kinou.gameassist.injector.ShizukuTouchInjector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -331,5 +332,39 @@ class ButtonProcessorTest {
         processor.onButtonUp("BUTTON_R2")
         assertFalse(processor.isFireActive())
         assertFalse(processor.isButtonActive { it.id == "btn_fire_rapid" })
+    }
+
+    @Test
+    fun aButtonWithVibrationOffNeverRumbles() {
+        // R2 fires on foot but is the gas pedal in a car: its rumble can be turned off alone
+        val r2 = ButtonConfig(id = "gas", label = "Gas", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f, haptic = false)
+        val fire = r2.copy(id = "fire", haptic = true)
+        val reload = ButtonConfig(id = "r", label = "R", gamepadButton = "BUTTON_X", x = 0.5f, y = 0.5f, role = ButtonRole.RELOAD)
+        val settings = GameSettings()
+
+        assertEquals(ButtonProcessor.PressRumble.NONE, ButtonProcessor.pressRumble(r2, settings))
+        assertEquals(ButtonProcessor.PressRumble.FIRE, ButtonProcessor.pressRumble(fire, settings))
+        assertEquals(ButtonProcessor.PressRumble.RELOAD, ButtonProcessor.pressRumble(reload, settings))
+        assertEquals(ButtonProcessor.PressRumble.NONE, ButtonProcessor.pressRumble(reload.copy(haptic = false), settings))
+        assertEquals("the profile switch still rules", ButtonProcessor.PressRumble.NONE,
+            ButtonProcessor.pressRumble(fire, GameSettings(hapticFire = false)))
+    }
+
+    @Test
+    fun holdingAQuietButtonKeepsTheFiringRumbleQuiet() {
+        processor.updateButtons(listOf(
+            ButtonConfig(id = "gas", label = "Gas", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f, haptic = false),
+            ButtonConfig(id = "jump", label = "Jump", gamepadButton = "BUTTON_A", x = 0.6f, y = 0.5f)
+        ))
+
+        processor.onButtonDown("BUTTON_A")
+        assertFalse(processor.isSilentButtonHeld())
+
+        processor.onButtonDown("BUTTON_R2")
+        assertTrue("still counts as firing", processor.isFireActive())
+        assertTrue(processor.isSilentButtonHeld())
+
+        processor.onButtonUp("BUTTON_R2")
+        assertFalse(processor.isSilentButtonHeld())
     }
 }

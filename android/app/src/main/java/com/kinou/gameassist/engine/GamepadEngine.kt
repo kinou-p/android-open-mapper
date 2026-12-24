@@ -581,7 +581,7 @@ class GamepadEngine(
                         buttonProcessor.processPendingTaps(nowNanos)
 
                         // Continuous firing gamepad rumble recoil
-                        if (isFiring) {
+                        if (isFiring && !buttonProcessor.isSilentButtonHeld()) {
                             val hapticCfg = currentProfile?.settings
                             if (hapticCfg?.hapticFeedback == true && hapticCfg.hapticFire) {
                                 if (nowNanos - lastRecoilNanos >= recoilIntervalNanos) {

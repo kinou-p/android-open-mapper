@@ -67,7 +67,12 @@ data class ButtonConfig(
     // RAPID_FIRE only: each tap lands at a random point inside this fraction (0 = off) of the
     // button circle instead of always on the exact centre. Off by default, game-specific.
     @SerialName("rapid_fire_jitter")
-    var rapidFireJitter: Float = 0f
+    var rapidFireJitter: Float = 0f,
+
+    // Off: holding this button never rumbles, even as a fire or reload button (e.g. R2 that
+    // fires on foot but is the gas pedal in a car).
+    @SerialName("haptic")
+    var haptic: Boolean = true
 ) {
     companion object {
         val JITTER_STEPS: List<Float> = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)

@@ -383,6 +383,8 @@
     <string name="overlay_strafe_off">⚡ תנועה לצדדים: כבוי</string>
     <string name="overlay_recoil_on">🎯 רתע: פעיל</string>
     <string name="overlay_recoil_off">🎯 רתע: כבוי</string>
+    <string name="overlay_vibrate_on">📳 רטט: פעיל</string>
+    <string name="overlay_vibrate_off">📳 רטט: כבוי</string>
     <string name="overlay_role_fire_label">🔥 ירי</string>
     <string name="overlay_role_reload_label">🔄 טעינה מחדש</string>
     <string name="overlay_role_recoil_label">🎯 רתע</string>

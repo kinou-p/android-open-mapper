@@ -408,6 +408,7 @@ class HudEditorOverlayView(
     internal val btnRoleRect = RectF() // internal: read by the e2e tests
     private val btnModeRect = RectF()
     private val btnJitterRect = RectF()
+    internal val btnHapticRect = RectF() // internal: read by the e2e tests
     private val btnCamRecoilSpdRect = RectF()
 
     /** Hauteur courante de la barre du bas : elle se replie aussi sur plusieurs rangées. */
@@ -924,6 +925,18 @@ class HudEditorOverlayView(
                 btnJitterRect.setEmpty()
             }
 
+            val vibrateLabel = context.getString(if (btn.haptic) R.string.overlay_vibrate_on else R.string.overlay_vibrate_off)
+            uiBtnTextPaint.textSize = 12.5f * density
+            buttons += spec(
+                vibrateLabel,
+                max(96f * density, uiBtnTextPaint.measureText(vibrateLabel) + 20f * density),
+                12.5f * density,
+                if (btn.haptic) 0xFF243040.toInt() else 0xFF141A22.toInt(),
+                if (btn.haptic) Color.WHITE else 0xFF8899AA.toInt(),
+                0xFF00F0FF.toInt(),
+                btnHapticRect
+            )
+
             buttons += spec(
                 if (isLearning) context.getString(R.string.overlay_assign_learning) else context.getString(R.string.overlay_assign),
                 96f * density, 13.5f * density,
@@ -937,6 +950,7 @@ class HudEditorOverlayView(
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
+            btnHapticRect.setEmpty()
             btnAssignRect.setEmpty()
             btnCamRecoilRect.setEmpty()
             btnCamRecoilIncRect.setEmpty()
@@ -959,6 +973,7 @@ class HudEditorOverlayView(
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
+            btnHapticRect.setEmpty()
             btnAssignRect.setEmpty()
             btnJoyStrafeRect.setEmpty()
 
@@ -993,6 +1008,7 @@ class HudEditorOverlayView(
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
+            btnHapticRect.setEmpty()
             btnAssignRect.setEmpty()
             btnJoyStrafeRect.setEmpty()
             btnCamRecoilRect.setEmpty()
@@ -1407,6 +1423,14 @@ class HudEditorOverlayView(
                         // Rapid-fire tap jitter
                         if (btn.mode == ButtonMode.RAPID_FIRE && btnJitterRect.contains(tx, ty)) {
                             btn.rapidFireJitter = ButtonConfig.nextJitter(btn.rapidFireJitter)
+                            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            invalidate()
+                            return true
+                        }
+
+                        // Vibration of this button (fire / reload rumble, firing rumble while held)
+                        if (btnHapticRect.contains(tx, ty)) {
+                            btn.haptic = !btn.haptic
                             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             invalidate()
                             return true

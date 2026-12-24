@@ -136,6 +136,7 @@ class ProfileStorageTest {
         assertEquals(DEFAULT_GAME_PROFILE.joystick, old.joystick)
         assertEquals(ButtonMode.HOLD, old.buttons.single().mode)
         assertEquals(ButtonRole.NORMAL, old.buttons.single().role)
+        assertTrue("old buttons keep vibrating", old.buttons.single().haptic)
     }
 
     @Test
@@ -164,7 +165,7 @@ class ProfileStorageTest {
             ButtonRole.values().map { json.encodeToString(it) }
         )
         val saved = json.encodeToString(sample())
-        listOf("\"id\"", "\"name\"", "\"description\"", "\"package_name\"", "\"joystick\"", "\"camera\"", "\"buttons\"", "\"settings\"", "\"custom_screenshot_path\"", "\"gamepad_button\"", "\"rapid_fire_rate_hz\"").forEach {
+        listOf("\"id\"", "\"name\"", "\"description\"", "\"package_name\"", "\"joystick\"", "\"camera\"", "\"buttons\"", "\"settings\"", "\"custom_screenshot_path\"", "\"gamepad_button\"", "\"rapid_fire_rate_hz\"", "\"haptic\"").forEach {
             assertTrue("$it is saved", saved.contains(it))
         }
     }

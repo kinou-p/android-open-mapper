@@ -16,6 +16,8 @@ class ButtonProcessor(
     private val scope: CoroutineScope,
     var hapticManager: HapticManager? = null
 ) {
+    enum class PressRumble { NONE, FIRE, RELOAD }
+
     companion object {
         const val POINTER_BUTTON_START = 3
         const val MAX_POINTERS = 10
@@ -35,6 +37,14 @@ class ButtonProcessor(
                                btn.gamepadButton.equals("AXIS_GAS", ignoreCase = true) ||
                                btn.gamepadButton.equals("AXIS_RTRIGGER", ignoreCase = true)
             return matchId || matchLabel || matchGamepad
+        }
+
+        /** The rumble a press of [btn] plays: its own vibrate switch first, then the profile's. */
+        fun pressRumble(btn: ButtonConfig, settings: GameSettings): PressRumble = when {
+            !settings.hapticFeedback || !btn.haptic -> PressRumble.NONE
+            isFireButtonStatic(btn) -> if (settings.hapticFire) PressRumble.FIRE else PressRumble.NONE
+            isReloadButtonStatic(btn) && settings.hapticReload -> PressRumble.RELOAD
+            else -> PressRumble.NONE
         }
 
         fun isReloadButtonStatic(btn: ButtonConfig): Boolean {
@@ -119,8 +129,8 @@ class ButtonProcessor(
     // Pre-calculated sets for O(1) role lookup
     @Volatile private var fireButtonIds: Set<String> = emptySet()
     @Volatile private var adsButtonIds: Set<String> = emptySet()
-    @Volatile private var reloadButtonIds: Set<String> = emptySet()
     @Volatile private var aimButtonIds: Set<String> = emptySet()
+    @Volatile private var silentButtonIds: Set<String> = emptySet()
 
     // Held MOBA buttons in press order: the last one follows the right stick.
     // Mutated under lock only; aimActive is read lock-free by the engine loop.
@@ -198,7 +208,7 @@ class ButtonProcessor(
                 }
             fireButtonIds = snapshot.filter { isFireButtonStatic(it) }.map { it.id }.toSet()
             adsButtonIds = snapshot.filter { isAdsButtonStatic(it) }.map { it.id }.toSet()
-            reloadButtonIds = snapshot.filter { isReloadButtonStatic(it) }.map { it.id }.toSet()
+            silentButtonIds = snapshot.filter { !it.haptic }.map { it.id }.toSet()
 
             // Recompute active counts in case buttons changed
             var fireCount = 0
@@ -279,15 +289,10 @@ class ButtonProcessor(
             }
 
             // Trigger haptic feedback for Fire and Reload actions
-            if (settings.hapticFeedback) {
-                val isFire = fireButtonIds.contains(btn.id)
-                val isReload = reloadButtonIds.contains(btn.id)
-
-                if (isFire && settings.hapticFire) {
-                    hapticManager?.playFireHaptic(intensity = settings.hapticIntensity)
-                } else if (isReload && settings.hapticReload) {
-                    hapticManager?.playReloadHaptic(intensity = settings.hapticIntensity)
-                }
+            when (pressRumble(btn, settings)) {
+                PressRumble.FIRE -> hapticManager?.playFireHaptic(intensity = settings.hapticIntensity)
+                PressRumble.RELOAD -> hapticManager?.playReloadHaptic(intensity = settings.hapticIntensity)
+                PressRumble.NONE -> {}
             }
 
             val mode = (btn.mode as ButtonMode?) ?: ButtonMode.HOLD
@@ -335,7 +340,7 @@ class ButtonProcessor(
                             val ty = btn.y * screenH + driftY
 
                             injector.touchDown(assignedPid, tx, ty)
-                            if (settings.hapticFeedback && settings.hapticFire && fireButtonIds.contains(btn.id)) {
+                            if (pressRumble(btn, settings) == PressRumble.FIRE) {
                                 hapticManager?.playFireHaptic(intensity = settings.hapticIntensity)
                             }
 
@@ -615,6 +620,12 @@ class ButtonProcessor(
 
     // Ultra fast O(1) Zero-Allocation and Lock-Free queries on the 120-240Hz hot path
     fun isFireActive(): Boolean = activeFireCount.get() > 0
+
+    /** A held button has its vibration off: the firing rumble stays quiet while it is down. */
+    fun isSilentButtonHeld(): Boolean {
+        val silent = silentButtonIds
+        return silent.isNotEmpty() && activePointers.keys.any { it in silent }
+    }
     fun isAdsActive(): Boolean = activeAdsCount.get() > 0
     fun isAimActive(): Boolean = aimActive
 
