@@ -101,6 +101,9 @@
     <string name="camera_enabled_desc">Desative se o jogo já lê o analógico direito, ou para um perfil só de cursor (L3+R3).</string>
     <string name="exclusive_controller_title">🔒 Esconder o controle do jogo</string>
     <string name="exclusive_controller_desc">Para jogos que também leem o controle por conta própria (câmera invertida, entradas duplas). Durante o mapeamento, só o OpenMapper recebe o controle e o jogo só vê toques. Deixe desligado para outros jogos. Enquanto ativo, a tela de teste do controle do app não vê o controle.</string>
+    <string name="ps5_controller_mode_title">🎮 Modo controle de PS5 (teste)</string>
+    <string name="ps5_controller_mode_desc">Versão de teste. Durante o mapeamento, o OpenMapper pega o seu controle e o reproduz como um DualSense de PS5 virtual em vez de tocar na tela, para que apps como o PS Remote Play vejam um controle PlayStation real e escondam seus botões na tela. Os botões do perfil não são usados enquanto estiver ativo.</string>
+    <string name="ps5_controller_mode_failed">Modo controle de PS5: não foi possível criar o DualSense virtual ou ele parou de funcionar. Voltando ao mapeamento normal.</string>
     <string name="tab_buttons_title">🎮 Botões</string>
     <string name="tab_haptic_title">📳 Háptica</string>
     <string name="profile_copied_toast">Perfil copiado para a área de transferência!</string>

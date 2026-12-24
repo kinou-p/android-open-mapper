@@ -19,7 +19,10 @@ class VirtualGamepad(val model: Model) : AutoCloseable {
         XBOX_ONE("OM Test Xbox One Controller", 0x045e, 0x02ea, "usb", -32768, 32767, 1023),
 
         /** DualShock 4 on the hid-sony driver: sticks 0..255, right stick on ABS_RX / ABS_RY. */
-        PLAYSTATION("OM Test Wireless Controller", 0x054c, 0x09cc, "bluetooth", 0, 255, 255)
+        PLAYSTATION("OM Test Wireless Controller", 0x054c, 0x09cc, "bluetooth", 0, 255, 255),
+
+        /** DualSense over USB with Sony's real ids: what PS5 controller mode must leave alone. */
+        DUALSENSE("OM Test DualSense Wireless Controller", 0x054c, 0x0ce6, "usb", 0, 255, 255)
     }
 
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation

@@ -41,7 +41,12 @@ data class GameSettings(
     // Take the controller exclusively while mapping, so games that partly read it themselves
     // (inverted camera, double inputs) only see the touches. Off: today's behaviour (issue #28).
     @SerialName("exclusive_controller")
-    var exclusiveController: Boolean = false
+    var exclusiveController: Boolean = false,
+
+    // Test version (improvements plan item 7): the controller is taken exclusively and replayed
+    // on a virtual DualSense instead of being mapped to touches, for PS Remote Play.
+    @SerialName("ps5_controller_mode")
+    var ps5ControllerMode: Boolean = false
 )
 
 @Serializable

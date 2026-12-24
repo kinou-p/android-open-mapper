@@ -32,6 +32,8 @@ class LinuxInputReader(
         private const val ABS_GAS = 0x09
         private const val ABS_BRAKE = 0x0a
 
+        private val VENDOR_REGEX = Regex("""(?:Vendor=|\bvendor\s+)([0-9a-fA-F]{4})""")
+
         private val ABS_CODE_REGEX = Regex("""\b([0-9a-fA-F]{4})\s*:\s*value""")
 
         /**
@@ -333,9 +335,11 @@ class LinuxInputReader(
             try {
                 var content: String? = null
 
-                // 1. Primary: Use `getevent -p` (UID 2000 ADB via Shizuku) which works reliably on all Android versions
+                // 1. Primary: Use `getevent -p` (UID 2000 ADB via Shizuku) which works reliably on all Android versions.
+                // `-i` adds bus, vendor and location: PS5 controller mode needs the vendor (a real
+                // PlayStation pad is left alone) and the location (its own virtual DualSense is skipped).
                 try {
-                    val proc = spawnShizukuProcess(arrayOf("getevent", "-p"))
+                    val proc = spawnShizukuProcess(arrayOf("getevent", "-pi"))
                     if (proc != null) {
                         try {
                             content = readProcessWithTimeout(proc)
@@ -387,7 +391,20 @@ class LinuxInputReader(
             return nodes
         }
 
-        internal fun parseGamepadNodeInfo(block: String): GamepadNodeInfo? {
+        /**
+         * The device info lines `getevent -pi` adds to `getevent -p` (bus, vendor, product, version,
+         * location, id). Dropped before the name heuristics below, which were tuned on `-p`: every
+         * `uinput` device has "uinput" in its location, which would hide the test pads and any
+         * remapper's virtual pad.
+         */
+        private val GETEVENT_INFO_LINE = Regex("""^\s*(bus:|vendor\s|product\s|version[\s:]|location:|id:).*$""")
+
+        internal fun parseGamepadNodeInfo(fullBlock: String): GamepadNodeInfo? {
+            // OpenMapper's own virtual DualSense (PS5 controller mode): never read it back
+            if (DualSenseMapping.PORT in fullBlock) return null
+            val vendorId = VENDOR_REGEX.find(fullBlock)?.groupValues?.get(1)?.toIntOrNull(16)
+            val block = fullBlock.lines().filterNot { GETEVENT_INFO_LINE.matches(it) }.joinToString("\n")
+
             val isVirtualOrInternal = block.contains("uinput", ignoreCase = true) ||
                                       block.contains("xiaomi", ignoreCase = true) ||
                                       block.contains("touchscreen", ignoreCase = true) ||
@@ -529,7 +546,8 @@ class LinuxInputReader(
                 stickRange = stickRange,
                 isBluetooth = isBluetooth,
                 absAxes = parseAbsAxisLines(block),
-                absRanges = parseAbsRanges(block)
+                absRanges = parseAbsRanges(block),
+                vendorId = vendorId
             )
         }
     }
@@ -570,6 +588,9 @@ class LinuxInputReader(
     /** Non-null: read the controllers exclusively (hidden from the game) with this APK's reader. */
     @Volatile var exclusiveApkPath: String? = null
 
+    /** PS5 controller mode: PlayStation pads are not read at all (see [DualSenseMapping.passesThrough]). */
+    @Volatile var passThroughSonyPads = false
+
     /** Bumped by [stop]: node readers started before it know they are stale. */
     @Volatile private var generation = 0
 
@@ -608,7 +629,14 @@ class LinuxInputReader(
                     if (readerJob === currentJob) isStartingOrRunning.set(false)
                     return@launch
                 }
-                val gamepadNodes = findGamepadEventNodes()
+                val allNodes = findGamepadEventNodes()
+                // PS5 controller mode: a real PlayStation pad is left alone, Android and the game get it directly
+                val gamepadNodes = allNodes.filterNot { DualSenseMapping.passesThrough(it.vendorId, passThroughSonyPads) }
+                if (allNodes.isNotEmpty() && gamepadNodes.isEmpty()) {
+                    // Only passed-through pads: no fallback to `getevent -q`, which would read them
+                    // anyway. Nothing to read; the next hotplug restarts the reader.
+                    return@launch
+                }
                 if (!isRunning) {
                     if (readerJob === currentJob) isStartingOrRunning.set(false)
                     return@launch
@@ -979,5 +1007,7 @@ data class GamepadNodeInfo(
     /** Raw `ABS (0003)` lines of the node's `getevent -p` block, for the bug report. */
     val absAxes: List<String> = emptyList(),
     /** Min..max of each `ABS_*` code, when `getevent -p` gave them. */
-    val absRanges: Map<Int, LongRange> = emptyMap()
+    val absRanges: Map<Int, LongRange> = emptyMap(),
+    /** USB vendor id (`vendor    054c` in `getevent -p`, `Vendor=054c` in /proc), when given. */
+    val vendorId: Int? = null
 )
