@@ -38,7 +38,7 @@ class ProfileManagerWidthE2eTest {
                     onDeleteProfile = {},
                     onDuplicateProfile = {},
                     onCreateProfile = { _, _, _ -> },
-                    onImportProfile = { _, _ -> },
+                    onImportProfiles = { _, _ -> },
                     onBack = {}
                 )
             }

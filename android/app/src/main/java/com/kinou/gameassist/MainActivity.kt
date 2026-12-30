@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import com.kinou.gameassist.data.community.CommunityApiClient
 import com.kinou.gameassist.data.language.LanguageManager
@@ -396,16 +398,18 @@ class MainActivity : AppCompatActivity() {
                                         OverlayService.updateLiveProfile(created)
                                     }
                                 },
-                                onImportProfile = { json, onResult ->
+                                onImportProfiles = { jsons, onDone ->
                                     lifecycleScope.launch {
-                                        val imp = repository.importProfileFromJsonAsync(json)
-                                        if (imp != null) {
-                                            selectedProfile = imp
-                                            OverlayService.updateLiveProfile(imp)
-                                            onResult(true)
-                                        } else {
-                                            onResult(false)
+                                        // Finishes even if Android restarts the screen: no half-imported backup
+                                        val imported = withContext(NonCancellable) {
+                                            jsons.mapNotNull { repository.importProfileFromJsonAsync(it) }
                                         }
+                                        // A backup of many profiles must not change the one in use
+                                        if (jsons.size == 1) imported.firstOrNull()?.let {
+                                            selectedProfile = it
+                                            OverlayService.updateLiveProfile(it)
+                                        }
+                                        onDone(imported.size)
                                     }
                                 },
                                 onBack = { currentScreen = Screen.HOME }

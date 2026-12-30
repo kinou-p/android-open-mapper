@@ -1,9 +1,10 @@
 package com.kinou.gameassist.e2e.app
 
-import android.content.res.Configuration
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -42,11 +43,14 @@ class ThemeE2eTest {
     private val context = instrumentation.targetContext
     private fun text(id: Int) = context.getString(id)
 
-    private val phoneWasDark =
-        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    private fun shell(cmd: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(cmd)).use { it.readBytes().decodeToString() }
+
+    /** The phone's own setting ("Night mode: no"), not what the app shows. */
+    private val phoneNightMode = shell("cmd uimode night").substringAfter(":").trim()
 
     private fun setPhoneDark(dark: Boolean) {
-        instrumentation.uiAutomation.executeShellCommand("cmd uimode night ${if (dark) "yes" else "no"}").close()
+        shell("cmd uimode night ${if (dark) "yes" else "no"}")
     }
 
     @Before
@@ -55,7 +59,7 @@ class ThemeE2eTest {
     @After
     fun putThePhoneBack() {
         ThemeManager.setMode(context, ThemeMode.SYSTEM)
-        setPhoneDark(phoneWasDark)
+        shell("cmd uimode night $phoneNightMode")
     }
 
     private fun pick(option: Int) {
@@ -89,7 +93,8 @@ class ThemeE2eTest {
         setPhoneDark(true)
 
         waitForScreen(dark = true)
-        rule.onNode(hasContentDescription(text(R.string.theme_title))).assertDoesNotExist() // not back on the home screen
+        // The screen's title and its button in the bottom bar have the same text
+        rule.onAllNodesWithText(text(R.string.community_title)).assertCountEquals(2)
     }
 
     @Test
@@ -139,6 +144,10 @@ class ThemeE2eTest {
         waitForScreen(dark = false)
 
         pick(R.string.theme_system)
+        waitForScreen(dark = true)
+
+        ThemeManager.init(context)
+        rule.activityRule.scenario.recreate()
         waitForScreen(dark = true)
     }
 }
