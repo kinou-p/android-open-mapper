@@ -517,8 +517,6 @@ class GamepadEngine(
                 }
 
                 var nextFrameTimeNanos = System.nanoTime()
-                var lastRecoilNanos = 0L
-                val recoilIntervalNanos = 110_000_000L // 110ms (~545 RPM tactile recoil cadence)
 
                 while (isRunning) {
                     try {
@@ -581,17 +579,7 @@ class GamepadEngine(
                         buttonProcessor.processPendingTaps(nowNanos)
 
                         // Continuous firing gamepad rumble recoil
-                        if (isFiring && !buttonProcessor.isRumbleMuted(nowNanos)) {
-                            val hapticCfg = currentProfile?.settings
-                            if (hapticCfg?.hapticFeedback == true && hapticCfg.hapticFire) {
-                                if (nowNanos - lastRecoilNanos >= recoilIntervalNanos) {
-                                    lastRecoilNanos = nowNanos
-                                    hapticManager?.playFireHaptic(hapticCfg.hapticIntensity)
-                                }
-                            }
-                        } else {
-                            lastRecoilNanos = 0L
-                        }
+                        buttonProcessor.tickFiringRumble(isFiring, nowNanos)
 
                         nextFrameTimeNanos += intervalNanos
                         val sleepNanos = nextFrameTimeNanos - nowNanos

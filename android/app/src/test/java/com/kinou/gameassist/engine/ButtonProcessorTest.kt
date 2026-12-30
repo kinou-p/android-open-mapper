@@ -394,4 +394,98 @@ class ButtonProcessorTest {
         processor.onButtonUp("BUTTON_R2")
         assertFalse(processor.isRumbleMuted(pressed + 1_000_000_000L))
     }
+
+    private fun recordRumbles(): MutableList<ButtonProcessor.PressRumble> {
+        val played = mutableListOf<ButtonProcessor.PressRumble>()
+        processor.playRumble = { if (it != ButtonProcessor.PressRumble.NONE) played += it }
+        return played
+    }
+
+    @Test
+    fun pressingAButtonPlaysOnlyTheRumbleItsVibrateSettingAllows() {
+        processor.updateButtons(listOf(
+            ButtonConfig(id = "gas", label = "Gas", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f, haptic = ButtonHaptic.OFF),
+            ButtonConfig(id = "shoot", label = "Shoot", gamepadButton = "BUTTON_R1", x = 0.6f, y = 0.5f, role = ButtonRole.FIRE),
+            ButtonConfig(id = "mag", label = "Mag", gamepadButton = "BUTTON_X", x = 0.7f, y = 0.5f, role = ButtonRole.RELOAD),
+            ButtonConfig(id = "mag2", label = "Mag2", gamepadButton = "BUTTON_Y", x = 0.8f, y = 0.5f, role = ButtonRole.RELOAD, haptic = ButtonHaptic.OFF)
+        ))
+        val played = recordRumbles()
+
+        processor.onButtonDown("BUTTON_R2")
+        processor.onButtonDown("BUTTON_Y")
+        assertEquals("a quiet button plays nothing", emptyList<ButtonProcessor.PressRumble>(), played)
+
+        processor.onButtonDown("BUTTON_R1")
+        processor.onButtonDown("BUTTON_X")
+        assertEquals(listOf(ButtonProcessor.PressRumble.FIRE, ButtonProcessor.PressRumble.RELOAD), played)
+    }
+
+    @Test
+    fun theFiringRumblePlaysEveryRecoilIntervalUnlessMuted() {
+        processor.updateButtons(listOf(
+            ButtonConfig(id = "gas", label = "Gas", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f, haptic = ButtonHaptic.OFF)
+        ))
+        val played = recordRumbles()
+        val t = System.nanoTime()
+
+        processor.tickFiringRumble(isFiring = true, nowNanos = t)
+        processor.tickFiringRumble(isFiring = true, nowNanos = t + 50_000_000L)
+        processor.tickFiringRumble(isFiring = true, nowNanos = t + ButtonProcessor.RECOIL_INTERVAL_NANOS)
+        assertEquals(listOf(ButtonProcessor.PressRumble.FIRE, ButtonProcessor.PressRumble.FIRE), played)
+
+        played.clear()
+        processor.onButtonDown("BUTTON_R2")
+        processor.tickFiringRumble(isFiring = true, nowNanos = t + 1_000_000_000L)
+        assertEquals("held quiet R2 keeps the firing rumble quiet", emptyList<ButtonProcessor.PressRumble>(), played)
+
+        processor.updateSettings(GameSettings(hapticFire = false))
+        processor.onButtonUp("BUTTON_R2")
+        processor.tickFiringRumble(isFiring = true, nowNanos = t + 2_000_000_000L)
+        assertEquals("the profile switch still rules", emptyList<ButtonProcessor.PressRumble>(), played)
+    }
+
+    @Test
+    fun aQuietTapR2StaysQuietWhileHeldAfterItsTouchEnds() {
+        // TAP mode lifts the touch after ~80 ms, but R2 is still held and still counts as firing
+        processor.updateButtons(listOf(
+            ButtonConfig(id = "gas", label = "Gas", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f,
+                mode = ButtonMode.TAP, haptic = ButtonHaptic.OFF)
+        ))
+        val played = recordRumbles()
+
+        processor.onButtonDown("BUTTON_R2")
+        val later = System.nanoTime() + 1_000_000_000L
+        processor.processPendingTaps(later)
+        assertFalse("the tap touch has ended", processor.isButtonActive { it.id == "gas" })
+
+        processor.tickFiringRumble(isFiring = true, nowNanos = later)
+        assertEquals(emptyList<ButtonProcessor.PressRumble>(), played)
+
+        processor.onButtonUp("BUTTON_R2")
+        processor.tickFiringRumble(isFiring = true, nowNanos = later + 1)
+        assertEquals("released: the firing rumble is back", listOf(ButtonProcessor.PressRumble.FIRE), played)
+    }
+
+    @Test
+    fun aQuietButtonDoesNotSilenceAnotherFireButton() {
+        processor.updateButtons(listOf(
+            ButtonConfig(id = "gas", label = "Gas", gamepadButton = "BUTTON_R2", x = 0.5f, y = 0.5f, haptic = ButtonHaptic.OFF),
+            ButtonConfig(id = "jump", label = "Jump", gamepadButton = "BUTTON_A", x = 0.6f, y = 0.5f, haptic = ButtonHaptic.OFF),
+            ButtonConfig(id = "shoot", label = "Shoot", gamepadButton = "BUTTON_R1", x = 0.7f, y = 0.5f, role = ButtonRole.FIRE)
+        ))
+        val played = recordRumbles()
+        val t = System.nanoTime()
+
+        processor.onButtonDown("BUTTON_A")
+        assertFalse("a quiet button that is not a fire button mutes nothing", processor.isRumbleMuted(t))
+
+        processor.onButtonDown("BUTTON_R2")
+        assertTrue(processor.isRumbleMuted(t))
+
+        processor.onButtonDown("BUTTON_R1")
+        played.clear()
+        assertFalse("the vibrating fire button keeps its rumble", processor.isRumbleMuted(t))
+        processor.tickFiringRumble(isFiring = true, nowNanos = t)
+        assertEquals(listOf(ButtonProcessor.PressRumble.FIRE), played)
+    }
 }
