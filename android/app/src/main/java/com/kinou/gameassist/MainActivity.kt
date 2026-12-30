@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -161,6 +163,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LanguageManager.init(this)
+        ThemeManager.init(this)
         repository = ProfileRepository.getInstance(this)
         ShizukuManager.init()
 
@@ -173,7 +176,12 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             GameAssistTheme {
-                var currentScreen by remember { mutableStateOf(Screen.HOME) }
+                // Android can restart the activity while a file picker is open on top of the profiles screen: its
+                // answer (export, import) is lost unless that screen comes back. The others restart from Home.
+                val screenSaver = remember {
+                    Saver<Screen, Boolean>(save = { it == Screen.PROFILES }, restore = { if (it) Screen.PROFILES else Screen.HOME })
+                }
+                var currentScreen by rememberSaveable(stateSaver = screenSaver) { mutableStateOf(Screen.HOME) }
                 val profiles by repository.profilesFlow.collectAsState()
                 var selectedProfile by remember { mutableStateOf<GameProfile?>(null) }
                 var editTargetProfile by remember { mutableStateOf<GameProfile?>(null) }
@@ -428,6 +436,7 @@ class MainActivity : AppCompatActivity() {
                                         profile = prof,
                                         liveRx = liveRx.floatValue,
                                         liveRy = liveRy.floatValue,
+                                        pressedButtons = pressedButtons,
                                         onSaveProfile = { updated ->
                                             lifecycleScope.launch { repository.saveProfileAsync(updated) }
                                             if (shouldPushLiveProfileUpdate(updated.id, selectedProfile?.id)) {

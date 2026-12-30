@@ -1,11 +1,12 @@
 package com.kinou.gameassist.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,14 +33,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.model.ResponseCurve
 import com.kinou.gameassist.data.repository.ProfileFileReader
+import com.kinou.gameassist.data.repository.ProfileFileWriter
 import com.kinou.gameassist.data.repository.ProfileRepository
 import com.kinou.gameassist.data.repository.StarterLayout
 import com.kinou.gameassist.ui.theme.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.pow
 
@@ -65,37 +71,78 @@ fun ProfileEditorScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var importJsonText by remember { mutableStateOf("") }
 
-    // Import from one or several exported .json files (instead of pasting the text)
+    val scope = rememberCoroutineScope()
+
+    // Import from one or several exported files (instead of pasting the text)
     val importFilesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        // One file at a time: only the file being imported is held in memory, and imports never overlap
-        var imported = 0
-        var readable = 0
-        fun importNext(index: Int) {
-            if (index < uris.size) {
-                val text = runCatching {
-                    context.contentResolver.openInputStream(uris[index])?.use { ProfileFileReader.readText(it) }
-                }.getOrNull()
-                if (text == null) {
-                    importNext(index + 1)
+        scope.launch(Dispatchers.Main) {
+            val found = withContext(Dispatchers.IO) {
+                uris.flatMap { uri ->
+                    runCatching { context.contentResolver.openInputStream(uri)!!.use { ProfileFileReader.readProfiles(it) } }
+                        .getOrDefault(listOf(null))
+                }
+            }
+            val readable = found.filterNotNull()
+            var imported = 0
+            // One at a time: imports never overlap
+            fun importNext(index: Int) {
+                if (index < readable.size) {
+                    onImportProfile(readable[index]) { ok ->
+                        if (ok) imported++
+                        importNext(index + 1)
+                    }
                     return
                 }
-                readable++
-                onImportProfile(text) { ok ->
-                    if (ok) imported++
-                    importNext(index + 1)
+                val message = when {
+                    readable.isEmpty() -> context.getString(R.string.import_file_read_error)
+                    imported == found.size && imported == 1 -> context.getString(R.string.profile_imported_toast)
+                    else -> context.getString(R.string.import_files_result, imported, found.size)
                 }
-                return
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                if (readable.isNotEmpty() && imported == found.size) showImportDialog = false
             }
-            val message = when {
-                readable == 0 -> context.getString(R.string.import_file_read_error)
-                imported == uris.size && imported == 1 -> context.getString(R.string.profile_imported_toast)
-                else -> context.getString(R.string.import_files_result, imported, uris.size)
-            }
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-            if (imported == uris.size) showImportDialog = false
+            importNext(0)
         }
-        importNext(0)
+    }
+
+    // Export to a real file: a whole profile sent as text is cut off by many apps
+    fun saveTo(uri: Uri, doneMessage: Int, content: (ProfileRepository) -> ByteArray) {
+        scope.launch(Dispatchers.Main) {
+            // Finishes even if the user leaves the screen: a half-written file is worse than none
+            val saved = withContext(NonCancellable + Dispatchers.IO) {
+                runCatching {
+                    // All of it is ready before the file, maybe an older backup, is opened and emptied
+                    val bytes = content(ProfileRepository.getInstance(context))
+                    runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) } }
+                        .onFailure { runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) } }
+                        .getOrThrow()
+                }.isSuccess
+            }
+            val message = if (saved) doneMessage else R.string.profile_export_error
+            Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
+        }
+    }
+    var exportedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
+    val exportFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(ProfileFileWriter.MIME_TYPE)
+    ) { uri ->
+        if (uri != null) saveTo(uri, R.string.profile_exported_toast) { repository ->
+            repository.exportProfileToJson(repository.getProfile(exportedProfileId!!)!!).toByteArray()
+        }
+    }
+    val exportAllLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(ProfileFileWriter.ZIP_MIME_TYPE)
+    ) { uri ->
+        if (uri != null) saveTo(uri, R.string.profiles_exported_toast) { repository ->
+            ProfileFileWriter.zip(repository.getAllProfiles().map { it.name to repository.exportProfileToJson(it) })
+        }
+    }
+    // Fails when the phone has no file picker
+    fun launchExport(launcher: ActivityResultLauncher<String>, fileName: String) {
+        runCatching { launcher.launch(fileName) }.onFailure {
+            Toast.makeText(context, context.getString(R.string.profile_export_error), Toast.LENGTH_LONG).show()
+        }
     }
 
     val compact = LocalConfiguration.current.screenWidthDp < 480
@@ -129,6 +176,9 @@ fun ProfileEditorScreen(
                             Text(stringResource(R.string.btn_import), color = NeonCyan, fontWeight = FontWeight.Bold)
                         }
                     }
+                    IconButton(onClick = { launchExport(exportAllLauncher, "OpenMapper profiles.zip") }, enabled = profiles.isNotEmpty()) {
+                        Icon(Icons.Default.Upload, contentDescription = stringResource(R.string.btn_export_all), tint = NeonCyan)
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = DarkBackground,
@@ -159,20 +209,10 @@ fun ProfileEditorScreen(
                     onDuplicate = { onDuplicateProfile(prof) },
                     onDelete = { profileToDelete = prof },
                     onExport = {
-                        val json = ProfileRepository.getInstance(context).exportProfileToJson(prof)
-
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("OpenMapper Profile", json))
-                        Toast.makeText(context, context.getString(R.string.profile_copied_toast), Toast.LENGTH_SHORT).show()
-
-                        val sendIntent = Intent().apply {
-                            action = Intent.ACTION_SEND
-                            putExtra(Intent.EXTRA_TEXT, json)
-                            putExtra(Intent.EXTRA_TITLE, "${prof.name}.json")
-                            type = "text/plain"
-                        }
-                        context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.btn_export)))
-                    }
+                        exportedProfileId = prof.id
+                        launchExport(exportFileLauncher, ProfileFileWriter.fileName(prof.name))
+                    },
+                    onShare = { shareProfile(context, prof) }
                 )
             }
         }
@@ -306,6 +346,7 @@ fun ProfileCard(
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onExport: () -> Unit,
+    onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
     var showActions by remember { mutableStateOf(false) }
@@ -439,11 +480,21 @@ fun ProfileCard(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.btn_export), color = TextPrimary) },
                             leadingIcon = {
-                                Icon(Icons.Default.Share, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Save, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
                             },
                             onClick = {
                                 showActions = false
                                 onExport()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.btn_share), color = TextPrimary) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Share, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
+                            },
+                            onClick = {
+                                showActions = false
+                                onShare()
                             }
                         )
                         if (canDelete) {
@@ -519,7 +570,7 @@ fun ResponseCurveVisualizer(
                 val h = size.height
 
                 // 1. Grid Lines (25%, 50%, 75%)
-                val gridColor = Color(0x1800F0FF)
+                val gridColor = NeonCyan.copy(alpha = 0.1f)
                 for (i in 1..3) {
                     val frac = i / 4f
                     drawLine(
@@ -538,13 +589,13 @@ fun ResponseCurveVisualizer(
 
                 // 2. Axes
                 drawLine(
-                    color = Color(0x44FFFFFF),
+                    color = TextPrimary.copy(alpha = 0.27f),
                     start = androidx.compose.ui.geometry.Offset(0f, h),
                     end = androidx.compose.ui.geometry.Offset(w, h),
                     strokeWidth = 1.5.dp.toPx()
                 )
                 drawLine(
-                    color = Color(0x44FFFFFF),
+                    color = TextPrimary.copy(alpha = 0.27f),
                     start = androidx.compose.ui.geometry.Offset(0f, 0f),
                     end = androidx.compose.ui.geometry.Offset(0f, h),
                     strokeWidth = 1.5.dp.toPx()
@@ -1175,4 +1226,20 @@ fun CreateProfileDialog(
         },
         containerColor = DarkCard
     )
+}
+
+/** Sends the profile as a .json file (not as text) to the app the user picks. */
+private fun shareProfile(context: Context, profile: GameProfile) {
+    runCatching {
+        val json = ProfileRepository.getInstance(context).exportProfileToJson(profile)
+        val file = ProfileFileWriter.writeToCache(context, profile.name, json)
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = ProfileFileWriter.MIME_TYPE
+            putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.btn_share)))
+    }.onFailure {
+        Toast.makeText(context, context.getString(R.string.profile_export_error), Toast.LENGTH_LONG).show()
+    }
 }

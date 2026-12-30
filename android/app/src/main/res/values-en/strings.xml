@@ -67,7 +67,10 @@
     <string name="profiles_title">Profile Manager</string>
     <string name="btn_back">Back</string>
     <string name="btn_import">Import</string>
-    <string name="btn_export">Export</string>
+    <string name="btn_export">Export to file</string>
+    <string name="btn_share">Share</string>
+    <string name="btn_export_all">Export all profiles (.zip)</string>
+    <string name="profiles_exported_toast">All profiles saved to the file.</string>
     <string name="btn_duplicate">Duplicate</string>
     <string name="btn_delete">Delete</string>
     <string name="btn_rename">Rename</string>
@@ -106,7 +109,8 @@
     <string name="ps5_controller_mode_failed">PS5 controller mode: the virtual DualSense could not be created or stopped working. Back to normal mapping.</string>
     <string name="tab_buttons_title">🎮 Keys</string>
     <string name="tab_haptic_title">📳 Haptic</string>
-    <string name="profile_copied_toast">Profile copied to clipboard!</string>
+    <string name="profile_exported_toast">Profile saved to the file.</string>
+    <string name="profile_export_error">Could not export the profile.</string>
     <string name="profile_deleted_toast">Profile deleted</string>
     <string name="profile_imported_toast">Profile imported successfully!</string>
     <string name="profile_import_error">Invalid JSON format!</string>
@@ -116,7 +120,7 @@
     <string name="import_profile_desc">Paste the exported profile JSON code below:</string>
     <string name="btn_import_from_file">📁 Import from file(s)</string>
     <string name="import_files_result">Imported %1$d of %2$d profiles</string>
-    <string name="import_file_read_error">Could not read the file. Choose an exported OpenMapper profile (.json).</string>
+    <string name="import_file_read_error">Could not read the file. Choose an exported OpenMapper profile (.json or .zip).</string>
     <string name="buttons_count_configured">%1$d buttons configured</string>
     <string name="camera_section_title">Camera Settings</string>
     <string name="camera_section_desc">Sensitivity, response curve, and aim assistance</string>
@@ -497,8 +501,15 @@
     <string name="cursor_shortcut_second">Second button</string>
     <string name="cursor_click_title">Cursor click button</string>
     <string name="cursor_exit_title">Cursor exit button</string>
+    <string name="learn_button">Press a button</string>
+    <string name="learn_button_waiting">Press it on the controller… (tap to cancel)</string>
+    <string name="learn_button_refused">That button cannot be used here. Press another one.</string>
     <string name="moba_section_title">MOBA aim buttons</string>
     <string name="moba_section_desc">Buttons with the Aim role (set in the HUD editor): hold to press the game aim joystick, move the right stick to aim, release to fire.</string>
     <string name="moba_aim_radius_label">Aim range (drag distance)</string>
     <string name="moba_aim_deadzone_label">Right stick deadzone</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_system">Same as phone</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>

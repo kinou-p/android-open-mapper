@@ -183,6 +183,8 @@ fun HomeScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ThemeSelector()
+
                         // Language Dropdown Selector (FR, EN, ES, PT)
                         var showLanguageMenu by remember { mutableStateOf(false) }
                         val currentTag = LanguageManager.getCurrentDisplayTag(context)
@@ -420,6 +422,11 @@ fun HomeScreen(
                 // Big Launch Action Button
                 val canStart = shizukuStatus == ShizukuStatus.RUNNING_AUTHORIZED && hasOverlayPermission && selectedProfile != null
 
+                val contentColor = when {
+                    isServiceRunning -> Color.White
+                    canStart -> DarkBackground
+                    else -> TextSecondary
+                }
                 Button(
                     onClick = {
                         if (isServiceRunning) {
@@ -445,11 +452,11 @@ fun HomeScreen(
                         Icon(
                             if (isServiceRunning) Icons.Default.Stop else Icons.Default.PlayArrow,
                             contentDescription = null,
-                            tint = if (isServiceRunning) Color.White else Color.Black
+                            tint = contentColor
                         )
                         Text(
                             text = if (isServiceRunning) stringResource(R.string.btn_stop_overlay) else stringResource(R.string.btn_launch_overlay),
-                            color = if (isServiceRunning) Color.White else Color.Black,
+                            color = contentColor,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
                         )
@@ -771,11 +778,15 @@ fun HomeScreen(
                                 }
                             },
                             enabled = !isInstallingUpdate,
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NeonGreen,
+                                contentColor = DarkBackground,
+                                disabledContentColor = TextSecondary
+                            )
                         ) {
-                            Icon(Icons.Default.Download, contentDescription = null, tint = DarkBackground, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.update_dialog_btn_install_now), color = DarkBackground, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(stringResource(R.string.update_dialog_btn_install_now), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 } else {
@@ -1005,7 +1016,7 @@ fun StatusCard(
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text(actionButtonText, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(actionButtonText, color = DarkBackground, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }
@@ -1024,4 +1035,60 @@ private fun BetaBadge() {
             .background(NeonPink.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
             .padding(horizontal = 4.dp, vertical = 1.dp)
     )
+}
+
+/** Same as the phone (default), light or dark. */
+@Composable
+private fun ThemeSelector() {
+    val context = LocalContext.current
+    val current by ThemeManager.mode.collectAsState()
+    var expanded by remember { mutableStateOf(false) }
+    val options = listOf(
+        Triple(ThemeMode.SYSTEM, R.string.theme_system, Icons.Default.BrightnessAuto),
+        Triple(ThemeMode.LIGHT, R.string.theme_light, Icons.Default.LightMode),
+        Triple(ThemeMode.DARK, R.string.theme_dark, Icons.Default.DarkMode)
+    )
+
+    Box {
+        Surface(
+            onClick = { expanded = true },
+            shape = RoundedCornerShape(12.dp),
+            color = DarkCard,
+            border = androidx.compose.foundation.BorderStroke(1.dp, DarkCardBorder),
+            modifier = Modifier.size(40.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    options.first { it.first == current }.third,
+                    contentDescription = stringResource(R.string.theme_title),
+                    tint = NeonCyan,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(DarkCard)) {
+            options.forEach { (mode, label, icon) ->
+                val isSelected = mode == current
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(label),
+                            color = if (isSelected) NeonCyan else TextPrimary,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 13.sp
+                        )
+                    },
+                    leadingIcon = { Icon(icon, contentDescription = null, tint = if (isSelected) NeonCyan else TextSecondary, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = {
+                        if (isSelected) Icon(Icons.Default.Check, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(16.dp))
+                    },
+                    onClick = {
+                        expanded = false
+                        ThemeManager.setMode(context, mode)
+                    }
+                )
+            }
+        }
+    }
 }

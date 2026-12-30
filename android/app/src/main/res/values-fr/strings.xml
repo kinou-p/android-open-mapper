@@ -67,7 +67,10 @@
     <string name="profiles_title">Gestionnaire de Profils</string>
     <string name="btn_back">Retour</string>
     <string name="btn_import">Importer</string>
-    <string name="btn_export">Exporter</string>
+    <string name="btn_export">Exporter dans un fichier</string>
+    <string name="btn_share">Partager</string>
+    <string name="btn_export_all">Exporter tous les profils (.zip)</string>
+    <string name="profiles_exported_toast">Tous les profils sont enregistrés dans le fichier.</string>
     <string name="btn_duplicate">Dupliquer</string>
     <string name="btn_delete">Supprimer</string>
     <string name="btn_rename">Renommer</string>
@@ -106,7 +109,8 @@
     <string name="ps5_controller_mode_failed">Mode manette PS5 : la DualSense virtuelle n’a pas pu être créée ou s’est arrêtée. Retour au mapping normal.</string>
     <string name="tab_buttons_title">🎮 Touches</string>
     <string name="tab_haptic_title">📳 Haptique</string>
-    <string name="profile_copied_toast">Profil copié dans le presse-papier !</string>
+    <string name="profile_exported_toast">Profil enregistré dans le fichier.</string>
+    <string name="profile_export_error">Impossible d’exporter le profil.</string>
     <string name="profile_deleted_toast">Profil supprimé</string>
     <string name="profile_imported_toast">Profil importé avec succès !</string>
     <string name="profile_import_error">Format JSON invalide !</string>
@@ -116,7 +120,7 @@
     <string name="import_profile_desc">Collez ci-dessous le code JSON d\'un profil exporté :</string>
     <string name="btn_import_from_file">📁 Importer depuis un fichier</string>
     <string name="import_files_result">%1$d profil(s) importé(s) sur %2$d</string>
-    <string name="import_file_read_error">Impossible de lire le fichier. Choisissez un profil OpenMapper exporté (.json).</string>
+    <string name="import_file_read_error">Impossible de lire le fichier. Choisissez un profil OpenMapper exporté (.json ou .zip).</string>
     <string name="buttons_count_configured">%1$d boutons configurés</string>
     <string name="camera_section_title">Réglages de Caméra</string>
     <string name="camera_section_desc">Sensibilité, courbe et assistance de visée</string>
@@ -495,8 +499,15 @@
     <string name="cursor_shortcut_second">Deuxième bouton</string>
     <string name="cursor_click_title">Bouton de clic du curseur</string>
     <string name="cursor_exit_title">Bouton pour quitter le curseur</string>
+    <string name="learn_button">Appuyer sur un bouton</string>
+    <string name="learn_button_waiting">Appuyez dessus sur la manette… (toucher pour annuler)</string>
+    <string name="learn_button_refused">Ce bouton ne peut pas être utilisé ici. Appuyez sur un autre.</string>
     <string name="moba_section_title">Boutons de visée MOBA</string>
     <string name="moba_section_desc">Boutons au rôle Viser (défini dans léditeur HUD) : maintenir pour appuyer sur le joystick de visée du jeu, bouger le stick droit pour viser, relâcher pour tirer.</string>
     <string name="moba_aim_radius_label">Portée de visée (distance de glissement)</string>
     <string name="moba_aim_deadzone_label">Zone morte du stick droit</string>
+    <string name="theme_title">Thème</string>
+    <string name="theme_system">Comme le téléphone</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
 </resources>

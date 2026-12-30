@@ -67,7 +67,10 @@
     <string name="profiles_title">Gerenciador de Perfis</string>
     <string name="btn_back">Voltar</string>
     <string name="btn_import">Importar</string>
-    <string name="btn_export">Exportar</string>
+    <string name="btn_export">Exportar para arquivo</string>
+    <string name="btn_share">Compartilhar</string>
+    <string name="btn_export_all">Exportar todos os perfis (.zip)</string>
+    <string name="profiles_exported_toast">Todos os perfis salvos no arquivo.</string>
     <string name="btn_duplicate">Duplicar</string>
     <string name="btn_delete">Excluir</string>
     <string name="btn_rename">Renomear</string>
@@ -106,7 +109,8 @@
     <string name="ps5_controller_mode_failed">Modo controle de PS5: não foi possível criar o DualSense virtual ou ele parou de funcionar. Voltando ao mapeamento normal.</string>
     <string name="tab_buttons_title">🎮 Botões</string>
     <string name="tab_haptic_title">📳 Háptica</string>
-    <string name="profile_copied_toast">Perfil copiado para a área de transferência!</string>
+    <string name="profile_exported_toast">Perfil salvo no arquivo.</string>
+    <string name="profile_export_error">Não foi possível exportar o perfil.</string>
     <string name="profile_deleted_toast">Perfil excluído</string>
     <string name="profile_imported_toast">Perfil importado com sucesso!</string>
     <string name="profile_import_error">Formato JSON inválido!</string>
@@ -116,7 +120,7 @@
     <string name="import_profile_desc">Cole abaixo o código JSON de um perfil exportado:</string>
     <string name="btn_import_from_file">📁 Importar de arquivo</string>
     <string name="import_files_result">Importados %1$d de %2$d perfis</string>
-    <string name="import_file_read_error">Não foi possível ler o arquivo. Escolha um perfil do OpenMapper exportado (.json).</string>
+    <string name="import_file_read_error">Não foi possível ler o arquivo. Escolha um perfil do OpenMapper exportado (.json ou .zip).</string>
     <string name="buttons_count_configured">%1$d botões configurados</string>
     <string name="camera_section_title">Configurações de Câmera</string>
     <string name="camera_section_desc">Sensibilidade, curva e assistência de mira</string>
@@ -497,8 +501,15 @@
     <string name="cursor_shortcut_second">Segundo botão</string>
     <string name="cursor_click_title">Botão de clique do cursor</string>
     <string name="cursor_exit_title">Botão para sair do cursor</string>
+    <string name="learn_button">Pressionar um botão</string>
+    <string name="learn_button_waiting">Pressione no controle… (toque para cancelar)</string>
+    <string name="learn_button_refused">Esse botão não pode ser usado aqui. Pressione outro.</string>
     <string name="moba_section_title">Botões de mira MOBA</string>
     <string name="moba_section_desc">Botões com a função Mirar (definida no editor HUD): segure para pressionar o joystick de mira do jogo, mova o analógico direito para mirar e solte para atirar.</string>
     <string name="moba_aim_radius_label">Alcance da mira (distância de arrasto)</string>
     <string name="moba_aim_deadzone_label">Zona morta do analógico direito</string>
+    <string name="theme_title">Tema</string>
+    <string name="theme_system">Igual ao telefone</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
 </resources>

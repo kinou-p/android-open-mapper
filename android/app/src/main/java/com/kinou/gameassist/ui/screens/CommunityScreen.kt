@@ -638,9 +638,13 @@ fun PublishProfileDialog(
                     }
                 },
                 enabled = selectedProfile != null && title.isNotBlank() && authorName.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NeonCyan,
+                    contentColor = DarkBackground,
+                    disabledContentColor = TextSecondary
+                )
             ) {
-                Text(stringResource(R.string.community_publish_btn), color = DarkBackground, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.community_publish_btn), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

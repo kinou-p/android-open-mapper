@@ -67,7 +67,10 @@
     <string name="profiles_title">Administrador de Perfiles</string>
     <string name="btn_back">Volver</string>
     <string name="btn_import">Importar</string>
-    <string name="btn_export">Exportar</string>
+    <string name="btn_export">Exportar a archivo</string>
+    <string name="btn_share">Compartir</string>
+    <string name="btn_export_all">Exportar todos los perfiles (.zip)</string>
+    <string name="profiles_exported_toast">Todos los perfiles guardados en el archivo.</string>
     <string name="btn_duplicate">Duplicar</string>
     <string name="btn_delete">Eliminar</string>
     <string name="btn_rename">Renombrar</string>
@@ -106,7 +109,8 @@
     <string name="ps5_controller_mode_failed">Modo mando de PS5: no se pudo crear el DualSense virtual o dejó de funcionar. Se vuelve al mapeo normal.</string>
     <string name="tab_buttons_title">🎮 Botones</string>
     <string name="tab_haptic_title">📳 Háptica</string>
-    <string name="profile_copied_toast">¡Perfil copiado al portapapeles!</string>
+    <string name="profile_exported_toast">Perfil guardado en el archivo.</string>
+    <string name="profile_export_error">No se pudo exportar el perfil.</string>
     <string name="profile_deleted_toast">Perfil eliminado</string>
     <string name="profile_imported_toast">¡Perfil importado con éxito!</string>
     <string name="profile_import_error">¡Formato JSON no válido!</string>
@@ -116,7 +120,7 @@
     <string name="import_profile_desc">Pega abajo el código JSON de un perfil exportado:</string>
     <string name="btn_import_from_file">📁 Importar desde archivo</string>
     <string name="import_files_result">Importados %1$d de %2$d perfiles</string>
-    <string name="import_file_read_error">No se pudo leer el archivo. Elige un perfil de OpenMapper exportado (.json).</string>
+    <string name="import_file_read_error">No se pudo leer el archivo. Elige un perfil de OpenMapper exportado (.json o .zip).</string>
     <string name="buttons_count_configured">%1$d botones configurados</string>
     <string name="camera_section_title">Ajustes de Cámara</string>
     <string name="camera_section_desc">Sensibilidad, curva y asistencia de apuntado</string>
@@ -497,8 +501,15 @@
     <string name="cursor_shortcut_second">Segundo botón</string>
     <string name="cursor_click_title">Botón de clic del cursor</string>
     <string name="cursor_exit_title">Botón para salir del cursor</string>
+    <string name="learn_button">Pulsar un botón</string>
+    <string name="learn_button_waiting">Púlsalo en el mando… (toca para cancelar)</string>
+    <string name="learn_button_refused">Ese botón no se puede usar aquí. Pulsa otro.</string>
     <string name="moba_section_title">Botones de apuntado MOBA</string>
     <string name="moba_section_desc">Botones con el rol Apuntar (se define en el editor HUD): mantén para pulsar el joystick de apuntado del juego, mueve el stick derecho para apuntar y suelta para disparar.</string>
     <string name="moba_aim_radius_label">Alcance de apuntado (distancia de arrastre)</string>
     <string name="moba_aim_deadzone_label">Zona muerta del stick derecho</string>
+    <string name="theme_title">Tema</string>
+    <string name="theme_system">Igual que el teléfono</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
 </resources>

@@ -60,8 +60,11 @@
     <string name="btn_import">ייבוא</string>
     <string name="btn_import_from_file">📁 ייבוא מקובץ</string>
     <string name="import_files_result">יובאו %1$d מתוך %2$d פרופילים</string>
-    <string name="import_file_read_error">לא ניתן לקרוא את הקובץ. בחר פרופיל OpenMapper מיוצא (.json).</string>
-    <string name="btn_export">ייצוא</string>
+    <string name="import_file_read_error">לא ניתן לקרוא את הקובץ. בחר פרופיל OpenMapper מיוצא (.json או .zip).</string>
+    <string name="btn_export">ייצוא לקובץ</string>
+    <string name="btn_share">שיתוף</string>
+    <string name="btn_export_all">ייצוא כל הפרופילים (.zip)</string>
+    <string name="profiles_exported_toast">כל הפרופילים נשמרו בקובץ.</string>
     <string name="btn_duplicate">שכפול</string>
     <string name="btn_delete">מחיקה</string>
     <string name="btn_rename">שינוי שם</string>
@@ -87,7 +90,7 @@
     <string name="btn_test">בדיקה</string>
     <string name="btn_active">פעיל</string>
     <string name="btn_select">בחר</string>
-    <string name="tab_aim_title">🎯 כיוון (Aim)</string>
+    <string name="tab_aim_title">🎯 כיוון</string>
     <string name="tab_movement_title">🕹️ תנועה</string>
     <string name="left_stick_enabled_title">🕹️ סטיק שמאלי ← ג׳ויסטיק מגע</string>
     <string name="left_stick_enabled_desc">כבו אם המשחק כבר קורא את הסטיק השמאלי בעצמו, או לפרופיל של סמן בלבד (L3+R3).</string>
@@ -99,8 +102,9 @@
     <string name="ps5_controller_mode_desc">גרסת ניסיון. בזמן המיפוי OpenMapper לוקח את הבקר ומשדר אותו כבקר DualSense וירטואלי של PS5 במקום לגעת במסך, כך שאפליקציות כמו PS Remote Play רואות בקר PlayStation אמיתי ומסתירות את הכפתורים שלהן על המסך. כפתורי הפרופיל לא בשימוש כשהאפשרות פעילה.</string>
     <string name="ps5_controller_mode_failed">מצב בקר PS5: לא ניתן היה ליצור את ה-DualSense הווירטואלי או שהוא הפסיק לעבוד. חוזרים למיפוי הרגיל.</string>
     <string name="tab_buttons_title">🎮 מקשים</string>
-    <string name="tab_haptic_title">📳 משוב רטט (Haptic)</string>
-    <string name="profile_copied_toast">הפרופיל הועתק ללוח הגזירים!</string>
+    <string name="tab_haptic_title">📳 רטט</string>
+    <string name="profile_exported_toast">הפרופיל נשמר בקובץ.</string>
+    <string name="profile_export_error">לא ניתן לייצא את הפרופיל.</string>
     <string name="profile_deleted_toast">הפרופיל נמחק</string>
     <string name="profile_imported_toast">הפרופיל יובא בהצלחה!</string>
     <string name="profile_import_error">פורמט JSON לא תקין!</string>
@@ -468,8 +472,15 @@
     <string name="cursor_shortcut_second">כפתור שני</string>
     <string name="cursor_click_title">כפתור לחיצה של הסמן</string>
     <string name="cursor_exit_title">כפתור יציאה מהסמן</string>
+    <string name="learn_button">לחיצה על כפתור</string>
+    <string name="learn_button_waiting">לחצו עליו בבקר… (הקישו לביטול)</string>
+    <string name="learn_button_refused">אי אפשר להשתמש בכפתור הזה כאן. לחצו על כפתור אחר.</string>
     <string name="moba_section_title">כפתורי כיוון MOBA</string>
     <string name="moba_section_desc">כפתורים עם תפקיד כיוון (מוגדר בעורך ה-HUD): החזק כדי ללחוץ על ג\'ויסטיק הכיוון במשחק, הזז את המקל הימני כדי לכוון, ושחרר כדי לירות.</string>
     <string name="moba_aim_radius_label">טווח כיוון (מרחק גרירה)</string>
     <string name="moba_aim_deadzone_label">אזור מת של המקל הימני</string>
+    <string name="theme_title">ערכת נושא</string>
+    <string name="theme_system">כמו בטלפון</string>
+    <string name="theme_light">בהיר</string>
+    <string name="theme_dark">כהה</string>
 </resources>
