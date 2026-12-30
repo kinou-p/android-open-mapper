@@ -36,8 +36,8 @@ object ThemeManager {
     fun init(context: Context) {
         val saved = ThemeMode.fromSaved(prefs(context).getString(KEY_THEME, null))
         _mode.value = saved
-        // Again at every start: a backup restored on a new phone brings the choice but not Android's copy of it
-        if (saved != ThemeMode.SYSTEM) applyToLaunchScreen(context, saved)
+        // Again at every start: Android's own copy of the choice can be missing or old (a restored backup)
+        applyToLaunchScreen(context, saved)
     }
 
     fun setMode(context: Context, mode: ThemeMode) {
