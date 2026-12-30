@@ -20,9 +20,15 @@ object CursorShortcut {
         "BUTTON_L1", "BUTTON_R1", "BUTTON_L2", "BUTTON_R2"
     )
 
-    /** The two buttons to hold together, or none (off) unless [shortcut] is two different buttons. */
+    /** The two buttons to hold together, or none (off) unless [shortcut] is two different offered buttons. */
     fun buttons(shortcut: List<String>): Set<String> =
-        shortcut.toSet().takeIf { shortcut.size == 2 && it.size == 2 } ?: emptySet()
+        shortcut.toSet().takeIf { shortcut.size == 2 && it.size == 2 && SHORTCUT_BUTTONS.containsAll(it) } ?: emptySet()
+
+    /** [button] if it is offered for the cursor's click, else A (e.g. an unknown name in an imported file). */
+    fun clickButton(button: String) = button.takeIf { it in CURSOR_BUTTONS } ?: "BUTTON_A"
+
+    /** [button] if it is offered for leaving the cursor, else B. */
+    fun exitButton(button: String) = button.takeIf { it in CURSOR_BUTTONS } ?: "BUTTON_B"
 
     /** "BUTTON_B" -> "B", "BUTTON_THUMBL" -> "L3", as printed on the controller. */
     fun label(button: String) = when (button) {
