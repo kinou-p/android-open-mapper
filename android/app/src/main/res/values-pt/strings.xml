@@ -67,7 +67,10 @@
     <string name="profiles_title">Gerenciador de Perfis</string>
     <string name="btn_back">Voltar</string>
     <string name="btn_import">Importar</string>
-    <string name="btn_export">Exportar</string>
+    <string name="btn_export">Exportar para arquivo</string>
+    <string name="btn_share">Compartilhar</string>
+    <string name="btn_export_all">Exportar todos os perfis (.zip)</string>
+    <string name="profiles_exported_toast">Todos os perfis salvos no arquivo.</string>
     <string name="btn_duplicate">Duplicar</string>
     <string name="btn_delete">Excluir</string>
     <string name="btn_rename">Renomear</string>
@@ -103,7 +106,8 @@
     <string name="exclusive_controller_desc">Para jogos que também leem o controle por conta própria (câmera invertida, entradas duplas). Durante o mapeamento, só o OpenMapper recebe o controle e o jogo só vê toques. Deixe desligado para outros jogos. Enquanto ativo, a tela de teste do controle do app não vê o controle.</string>
     <string name="tab_buttons_title">🎮 Botões</string>
     <string name="tab_haptic_title">📳 Háptica</string>
-    <string name="profile_copied_toast">Perfil copiado para a área de transferência!</string>
+    <string name="profile_exported_toast">Perfil salvo no arquivo.</string>
+    <string name="profile_export_error">Não foi possível exportar o perfil.</string>
     <string name="profile_deleted_toast">Perfil excluído</string>
     <string name="profile_imported_toast">Perfil importado com sucesso!</string>
     <string name="profile_import_error">Formato JSON inválido!</string>
@@ -113,7 +117,7 @@
     <string name="import_profile_desc">Cole abaixo o código JSON de um perfil exportado:</string>
     <string name="btn_import_from_file">📁 Importar de arquivo</string>
     <string name="import_files_result">Importados %1$d de %2$d perfis</string>
-    <string name="import_file_read_error">Não foi possível ler o arquivo. Escolha um perfil do OpenMapper exportado (.json).</string>
+    <string name="import_file_read_error">Não foi possível ler o arquivo. Escolha um perfil do OpenMapper exportado (.json ou .zip).</string>
     <string name="buttons_count_configured">%1$d botões configurados</string>
     <string name="camera_section_title">Configurações de Câmera</string>
     <string name="camera_section_desc">Sensibilidade, curva e assistência de mira</string>

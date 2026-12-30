@@ -1,16 +1,36 @@
 package com.kinou.gameassist.data.repository
 
+import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
+import java.util.zip.ZipInputStream
 
-/** Reads an exported profile (.json) picked with the system file picker. */
+/** Reads exported profiles (a .json, or the .zip with all of them) picked with the system file picker. */
 object ProfileFileReader {
 
     /** A profile is a few KB; this only protects against picking a huge file by mistake. */
     const val MAX_BYTES = 1_000_000
+
+    private const val MAX_ZIP_PROFILES = 300
+
+    /** The text of each profile in [input], null for one that cannot be read (see [readText]). */
+    fun readProfiles(input: InputStream): List<String?> {
+        val buffered = BufferedInputStream(input)
+        buffered.mark(2)
+        val isZip = buffered.read() == 'P'.code && buffered.read() == 'K'.code
+        buffered.reset()
+        if (!isZip) return listOf(readText(buffered))
+        val zip = ZipInputStream(buffered)
+        return generateSequence { zip.nextEntry }
+            // A Mac adds its own hidden files to a zip made again by hand
+            .filter { it.name.endsWith(".json", ignoreCase = true) && !it.name.startsWith("__MACOSX/") }
+            .take(MAX_ZIP_PROFILES)
+            .map { readText(zip) }
+            .toList()
+    }
 
     /**
      * UTF-8 text of [input], trimmed and without a byte order mark, or null when the file is blank

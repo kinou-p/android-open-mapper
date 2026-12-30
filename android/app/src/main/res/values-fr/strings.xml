@@ -67,7 +67,10 @@
     <string name="profiles_title">Gestionnaire de Profils</string>
     <string name="btn_back">Retour</string>
     <string name="btn_import">Importer</string>
-    <string name="btn_export">Exporter</string>
+    <string name="btn_export">Exporter dans un fichier</string>
+    <string name="btn_share">Partager</string>
+    <string name="btn_export_all">Exporter tous les profils (.zip)</string>
+    <string name="profiles_exported_toast">Tous les profils sont enregistrés dans le fichier.</string>
     <string name="btn_duplicate">Dupliquer</string>
     <string name="btn_delete">Supprimer</string>
     <string name="btn_rename">Renommer</string>
@@ -103,7 +106,8 @@
     <string name="exclusive_controller_desc">Pour les jeux qui lisent aussi la manette eux-mêmes (caméra inversée, entrées en double). Pendant le mapping, seul OpenMapper reçoit la manette et le jeu ne voit que les touchers. À laisser désactivé pour les autres jeux. Tant que c’est activé, l’écran de test manette de l’app ne voit pas la manette.</string>
     <string name="tab_buttons_title">🎮 Touches</string>
     <string name="tab_haptic_title">📳 Haptique</string>
-    <string name="profile_copied_toast">Profil copié dans le presse-papier !</string>
+    <string name="profile_exported_toast">Profil enregistré dans le fichier.</string>
+    <string name="profile_export_error">Impossible d’exporter le profil.</string>
     <string name="profile_deleted_toast">Profil supprimé</string>
     <string name="profile_imported_toast">Profil importé avec succès !</string>
     <string name="profile_import_error">Format JSON invalide !</string>
@@ -113,7 +117,7 @@
     <string name="import_profile_desc">Collez ci-dessous le code JSON d\'un profil exporté :</string>
     <string name="btn_import_from_file">📁 Importer depuis un fichier</string>
     <string name="import_files_result">%1$d profil(s) importé(s) sur %2$d</string>
-    <string name="import_file_read_error">Impossible de lire le fichier. Choisissez un profil OpenMapper exporté (.json).</string>
+    <string name="import_file_read_error">Impossible de lire le fichier. Choisissez un profil OpenMapper exporté (.json ou .zip).</string>
     <string name="buttons_count_configured">%1$d boutons configurés</string>
     <string name="camera_section_title">Réglages de Caméra</string>
     <string name="camera_section_desc">Sensibilité, courbe et assistance de visée</string>
