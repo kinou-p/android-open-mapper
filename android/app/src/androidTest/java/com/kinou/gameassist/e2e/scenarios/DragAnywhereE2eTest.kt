@@ -55,7 +55,7 @@ class DragAnywhereE2eTest : GameE2eTest<FpsGameActivity, FpsGameView>(FpsGameAct
         val rig = startEngine(dragProfile())
         waitFor("the finger to be down") { game.snapshotState().pointersDown == 1 }
 
-        rig.engine.resetAllInputs()
+        rig.engine.resetAllInputs(controllerLost = true)
 
         waitFor("the finger to be lifted") { game.snapshotState().pointersDown == 0 }
         assertStays("it does not go down again on its own") { game.snapshotState().pointersDown == 0 }

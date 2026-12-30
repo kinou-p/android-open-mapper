@@ -43,8 +43,9 @@ class GamepadEngine(
      * Complete failsafe reset: zeroes all sticks, triggers, DPad, releases all touch pointers,
      * stops all running rapid-fire jobs, and silences all vibrations.
      * Prevents ghost firing, stuck strafing, and continuous rumble on Bluetooth disconnect.
+     * [controllerLost] is false for the routine resets of the input reader (start, restart).
      */
-    fun resetAllInputs() {
+    fun resetAllInputs(controllerLost: Boolean = false) {
         lx = 0.0f
         ly = 0.0f
         rx = 0.0f
@@ -70,8 +71,9 @@ class GamepadEngine(
         injector.resetAllPointers()
         // After the reset, not before: the engine thread may put the joystick finger back down in
         // between (drag mode always holds one), and the reset would cancel it while the processor
-        // still thinks it is down. Released here, it stays up until the stick moves again.
-        movementProcessor.release(afterReset = true)
+        // still thinks it is down. Released here, it goes down again on the next
+        // frame, or once the stick moves if the controller was lost.
+        movementProcessor.release(controllerLost)
     }
 
     private val deviceHotplugListener = object : InputManager.InputDeviceListener {
@@ -92,7 +94,7 @@ class GamepadEngine(
                 val wasConnected = hasConnectedGamepad
                 val nowConnected = checkConnectedGamepads()
                 if (wasConnected && !nowConnected) {
-                    resetAllInputs()
+                    resetAllInputs(controllerLost = true)
                 }
                 hapticManager?.refreshGamepadVibrators()
                 linuxReader.restart()
