@@ -1,6 +1,11 @@
 package com.kinou.gameassist.e2e.app
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -57,6 +62,20 @@ class ScreensE2eTest {
         rule.onNodeWithText(text(R.string.tab_aim_title)).assertExists()
         rule.onNodeWithText(text(R.string.tab_movement_title)).assertExists()
         rule.onNodeWithText(text(R.string.tab_haptic_title)).assertExists()
+    }
+
+    @Test
+    fun theEditorTabsAreRealTabsAndTheOpenOneIsMarked() {
+        openFirstProfileEditor()
+        fun tab(label: Int) = rule.onNode(hasText(text(label)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+
+        tab(R.string.tab_aim_title).assertIsSelected()
+        tab(R.string.tab_movement_title).assertIsNotSelected()
+
+        tab(R.string.tab_movement_title).performClick()
+
+        tab(R.string.tab_movement_title).assertIsSelected()
+        tab(R.string.tab_aim_title).assertIsNotSelected()
     }
 
     @Test
