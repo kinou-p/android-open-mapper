@@ -53,6 +53,7 @@ class HudEditorStickDpadE2eTest {
     )
 
     private var pad: VirtualGamepad? = null
+    private val profileId = "e2e_dpad_hud_" + System.nanoTime()
 
     @Before
     fun openTheEditor() {
@@ -60,7 +61,7 @@ class HudEditorStickDpadE2eTest {
             Profiles.button("up", "DPAD_UP", 0.10f, 0.30f),
             Profiles.button("left", "DPAD_LEFT", 0.05f, 0.40f)
         )
-        repository.saveProfile(Profiles.profile("e2e_dpad_hud", buttons, cameraConfig = fullScreenZone).copy(name = "E2E Dpad Hud"))
+        repository.saveProfile(Profiles.profile(profileId, buttons, cameraConfig = fullScreenZone).copy(name = "E2E Dpad Hud"))
         rule.onAllNodesWithText(text(R.string.nav_profiles)).onFirst().performClick()
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("E2E Dpad Hud"))
         rule.onNode(hasContentDescription(text(R.string.btn_edit_profile)) and hasAnySibling(hasText("E2E Dpad Hud")))
@@ -73,7 +74,7 @@ class HudEditorStickDpadE2eTest {
     @After
     fun cleanUp() {
         pad?.close()
-        repository.getAllProfiles().filter { it.name.startsWith("E2E") }.forEach { repository.deleteProfile(it.id) }
+        repository.deleteProfile(profileId)
     }
 
     private fun editor(): HudEditorOverlayView? {
@@ -94,14 +95,22 @@ class HudEditorStickDpadE2eTest {
         return keys
     }
 
+    private fun stick(view: HudEditorOverlayView): Pair<Float, Float> {
+        var xy = 0f to 0f
+        instrumentation.runOnMainSync { xy = view.liveLsX to view.liveLsY }
+        return xy
+    }
+
     @Test
     fun pushingTheLeftStickDoesNotPressTheDpad() {
         val view = editor()!!
         val gamepad = VirtualGamepad(VirtualGamepad.Model.XBOX).also { pad = it }
 
         gamepad.leftStick(0f, -1f)
+        waitFor("the editor to see the stick pushed up") { stick(view).second < -0.5f }
         assertStays("stick up must not light DPAD_UP", 1_500) { "DPAD_UP" !in litKeys(view) }
         gamepad.leftStick(-1f, 0f)
+        waitFor("the editor to see the stick pushed left") { stick(view).first < -0.5f }
         assertStays("stick left must not light DPAD_LEFT", 1_500) { "DPAD_LEFT" !in litKeys(view) }
         gamepad.leftStick(0f, 0f)
 

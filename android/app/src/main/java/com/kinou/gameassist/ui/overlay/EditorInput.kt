@@ -16,6 +16,9 @@ internal object EditorInput {
     fun clampZoneStart(start: Float, size: Float): Float =
         start.coerceIn(ZONE_MIN, maxOf(ZONE_MIN, ZONE_MAX - size))
 
+    /** A zone is never bigger than the screen, so a moved zone always ends on screen. */
+    fun clampZoneSize(size: Float): Float = size.coerceAtMost(ZONE_MAX - ZONE_MIN)
+
     /**
      * True for the arrow keys Android makes up by itself from a stick move that no view
      * used. They are not real D-pad presses, so the editor ignores them (#70).

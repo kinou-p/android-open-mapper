@@ -85,8 +85,10 @@ class HudEditorOverlayView(
     internal val activeGamepadKeys = mutableSetOf<String>()
     // Touches appuyées pendant l'apprentissage (combo : "BUTTON_R1+BUTTON_X")
     private val learnChord = mutableListOf<String>()
-    private var liveLsX = 0f
-    private var liveLsY = 0f
+    internal var liveLsX = 0f
+        private set
+    internal var liveLsY = 0f
+        private set
     private var liveRsX = 0f
     private var liveRsY = 0f
 
@@ -1577,8 +1579,8 @@ class HudEditorOverlayView(
                     }
                     "CAMERA" -> {
                         val c = profile.camera
-                        val curW = c.rectX2 - c.rectX1
-                        val curH = c.rectY2 - c.rectY1
+                        val curW = EditorInput.clampZoneSize(c.rectX2 - c.rectX1)
+                        val curH = EditorInput.clampZoneSize(c.rectY2 - c.rectY1)
 
                         when (activeCamHandle) {
                             CamHandle.BODY -> if (RightStickCircle.shown(c)) {
@@ -1645,8 +1647,8 @@ class HudEditorOverlayView(
             }
             "CAMERA" -> {
                 val c = profile.camera
-                val w = c.rectX2 - c.rectX1
-                val h = c.rectY2 - c.rectY1
+                val w = EditorInput.clampZoneSize(c.rectX2 - c.rectX1)
+                val h = EditorInput.clampZoneSize(c.rectY2 - c.rectY1)
                 c.rectX1 = EditorInput.clampZoneStart(c.rectX1 + dx, w)
                 c.rectY1 = EditorInput.clampZoneStart(c.rectY1 + dy, h)
                 c.rectX2 = c.rectX1 + w
@@ -1820,7 +1822,8 @@ class HudEditorOverlayView(
 
         invalidate()
         // Say the stick move was used: otherwise Android turns it into made-up D-pad arrow presses (#70).
-        return event.isFromSource(InputDevice.SOURCE_JOYSTICK) || super.onGenericMotionEvent(event)
+        return event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
+            super.onGenericMotionEvent(event)
     }
 
     fun releaseBitmap() {

@@ -29,6 +29,15 @@ class EditorInputTest {
     }
 
     @Test
+    fun aZoneBiggerThanTheScreenIsShrunkToFit() {
+        assertEquals(0.98f, EditorInput.clampZoneSize(1.2f), 0.0001f)
+        assertEquals(0.40f, EditorInput.clampZoneSize(0.40f), 0.0001f)
+        val size = EditorInput.clampZoneSize(1.2f)
+        val start = EditorInput.clampZoneStart(0.3f, size)
+        assertEquals("the moved zone ends on screen", 0.99f, start + size, 0.0001f)
+    }
+
+    @Test
     fun arrowsMadeUpFromAStickAreRecognised() {
         assertTrue(EditorInput.isMadeUpFromStick(KeyEvent.FLAG_FALLBACK))
         assertTrue(EditorInput.isMadeUpFromStick(KeyEvent.FLAG_FALLBACK or KeyEvent.FLAG_FROM_SYSTEM))
