@@ -85,4 +85,13 @@ class ToolbarLayout(
         }
         return Placement(slots, row + 1, rowHeight)
     }
+
+    companion object {
+        /**
+         * Width of a toolbar button: at least [minWidth], wider when its label needs it. A fixed
+         * width clipped long translated labels such as "Modo: 1× TOQUE".
+         */
+        fun buttonWidth(minWidth: Float, textWidth: Float, padding: Float): Float =
+            maxOf(minWidth, textWidth + padding)
+    }
 }

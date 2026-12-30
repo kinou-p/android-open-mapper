@@ -231,6 +231,27 @@ class HudEditorE2eTest {
     }
 
     @Test
+    fun theModeButtonIsWideEnoughForItsLabel() {
+        // The bottom bar used a fixed 92 dp Mode button: "Modo: 1× TOQUE" was clipped
+        val view = editor()!!
+        tap(view, view.width * 0.5f, view.height * 0.5f)
+        waitFor("the button to be selected") { view.selectedButton?.id == "hud_a" }
+        waitFor("the Mode button to be drawn") { !view.btnModeRect.isEmpty }
+
+        val density = context.resources.displayMetrics.density
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            isFakeBoldText = true
+            textSize = 12.5f * density
+        }
+        val label = context.getString(R.string.overlay_mode_label, text(R.string.overlay_mode_tap_badge))
+        val textWidth = paint.measureText(label)
+        assertTrue(
+            "Mode button ${view.btnModeRect.width()} px is narrower than its label $textWidth px",
+            view.btnModeRect.width() >= textWidth
+        )
+    }
+
+    @Test
     fun aDeletedButtonIsGoneFromTheSavedProfile() {
         val view = editor()!!
         tap(view, view.width * 0.5f, view.height * 0.5f)

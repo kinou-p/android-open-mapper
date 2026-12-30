@@ -196,4 +196,18 @@ class ToolbarLayoutTest {
             assertTrue("right=${slot.right}", slot.right <= PORTRAIT_W - MARGIN)
         }
     }
+
+    @Test
+    fun aLongLabelWidensItsButtonInsteadOfBeingClipped() {
+        // "Modo: 1× TOQUE" is wider than the 92 dp Mode button of the bottom bar
+        val minWidth = 92f * DENSITY
+        val textWidth = 100f * DENSITY
+        val padding = 20f * DENSITY
+        assertEquals(textWidth + padding, ToolbarLayout.buttonWidth(minWidth, textWidth, padding), 0.01f)
+    }
+
+    @Test
+    fun aShortLabelKeepsTheMinimumWidth() {
+        assertEquals(92f * DENSITY, ToolbarLayout.buttonWidth(92f * DENSITY, 30f * DENSITY, 20f * DENSITY), 0.01f)
+    }
 }

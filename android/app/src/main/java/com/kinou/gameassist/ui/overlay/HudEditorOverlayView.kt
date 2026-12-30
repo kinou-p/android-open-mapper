@@ -729,7 +729,7 @@ class HudEditorOverlayView(
             uiBtnTextPaint.textSize = textSize
             return BarButton(
                 label = label,
-                width = max(minWidthDp * density, uiBtnTextPaint.measureText(label) + 20f * density),
+                width = ToolbarLayout.buttonWidth(minWidthDp * density, uiBtnTextPaint.measureText(label), 20f * density),
                 textSize = textSize,
                 bgColor = bgColor,
                 textColor = textColor,
@@ -860,7 +860,12 @@ class HudEditorOverlayView(
             strokeColor: Int? = null,
             rect: RectF,
             keepWithNext: Boolean = false
-        ) = BarButton(label, width, textSize, bgColor, textColor, strokeColor, rect, keepWithNext)
+        ): BarButton {
+            // [width] is a minimum: a long translated label widens its button instead of being clipped
+            uiBtnTextPaint.textSize = textSize
+            val fitted = ToolbarLayout.buttonWidth(width, uiBtnTextPaint.measureText(label), 20f * density)
+            return BarButton(label, fitted, textSize, bgColor, textColor, strokeColor, rect, keepWithNext)
+        }
 
         // 1. Boutons communs, dans l'ordre de dessin (index 0 = le plus à droite)
         val buttons = ArrayList<BarButton>(12)
