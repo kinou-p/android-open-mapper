@@ -15,6 +15,7 @@ import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.CameraConfig
 import com.kinou.gameassist.data.model.CameraMode
 import com.kinou.gameassist.data.model.ButtonConfig
+import com.kinou.gameassist.data.model.ButtonHaptic
 import com.kinou.gameassist.data.model.ButtonMode
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.GameProfile
@@ -408,6 +409,7 @@ class HudEditorOverlayView(
     internal val btnRoleRect = RectF() // internal: read by the e2e tests
     private val btnModeRect = RectF()
     private val btnJitterRect = RectF()
+    internal val btnHapticRect = RectF() // internal: read by the e2e tests
     private val btnCamRecoilSpdRect = RectF()
 
     /** Hauteur courante de la barre du bas : elle se replie aussi sur plusieurs rangées. */
@@ -924,6 +926,25 @@ class HudEditorOverlayView(
                 btnJitterRect.setEmpty()
             }
 
+            val vibrates = btn.haptic != ButtonHaptic.OFF
+            val vibrateLabel = context.getString(
+                when (btn.haptic) {
+                    ButtonHaptic.ON -> R.string.overlay_vibrate_on
+                    ButtonHaptic.TAPS -> R.string.overlay_vibrate_taps
+                    ButtonHaptic.OFF -> R.string.overlay_vibrate_off
+                }
+            )
+            uiBtnTextPaint.textSize = 12.5f * density
+            buttons += spec(
+                vibrateLabel,
+                max(96f * density, uiBtnTextPaint.measureText(vibrateLabel) + 20f * density),
+                12.5f * density,
+                if (vibrates) 0xFF243040.toInt() else 0xFF141A22.toInt(),
+                if (vibrates) Color.WHITE else 0xFF8899AA.toInt(),
+                0xFF00F0FF.toInt(),
+                btnHapticRect
+            )
+
             buttons += spec(
                 if (isLearning) context.getString(R.string.overlay_assign_learning) else context.getString(R.string.overlay_assign),
                 96f * density, 13.5f * density,
@@ -937,6 +958,7 @@ class HudEditorOverlayView(
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
+            btnHapticRect.setEmpty()
             btnAssignRect.setEmpty()
             btnCamRecoilRect.setEmpty()
             btnCamRecoilIncRect.setEmpty()
@@ -959,6 +981,7 @@ class HudEditorOverlayView(
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
+            btnHapticRect.setEmpty()
             btnAssignRect.setEmpty()
             btnJoyStrafeRect.setEmpty()
 
@@ -993,6 +1016,7 @@ class HudEditorOverlayView(
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
+            btnHapticRect.setEmpty()
             btnAssignRect.setEmpty()
             btnJoyStrafeRect.setEmpty()
             btnCamRecoilRect.setEmpty()
@@ -1407,6 +1431,19 @@ class HudEditorOverlayView(
                         // Rapid-fire tap jitter
                         if (btn.mode == ButtonMode.RAPID_FIRE && btnJitterRect.contains(tx, ty)) {
                             btn.rapidFireJitter = ButtonConfig.nextJitter(btn.rapidFireJitter)
+                            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            invalidate()
+                            return true
+                        }
+
+                        // Vibration of this button (fire / reload rumble, firing rumble while held)
+                        if (btnHapticRect.contains(tx, ty)) {
+                            // ON -> short taps only -> OFF -> ON
+                            btn.haptic = when (btn.haptic) {
+                                ButtonHaptic.ON -> ButtonHaptic.TAPS
+                                ButtonHaptic.TAPS -> ButtonHaptic.OFF
+                                ButtonHaptic.OFF -> ButtonHaptic.ON
+                            }
                             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             invalidate()
                             return true

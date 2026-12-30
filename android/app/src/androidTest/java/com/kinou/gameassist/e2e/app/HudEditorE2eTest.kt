@@ -21,6 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.kinou.gameassist.MainActivity
 import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.ButtonMode
+import com.kinou.gameassist.data.model.ButtonHaptic
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.GameProfile
 import kotlinx.serialization.json.Json
@@ -213,6 +214,21 @@ class HudEditorE2eTest {
         tap(view, view.btnSaveRect)
 
         waitFor("the profile to be saved without the button") { saved()?.buttons?.isEmpty() == true }
+    }
+
+    @Test
+    fun aButtonsVibrationCanBeTurnedOffAndIsSaved() {
+        val view = editor()!!
+        tap(view, view.width * 0.5f, view.height * 0.5f)
+        waitFor("the button to be selected") { view.selectedButton?.id == "hud_a" }
+
+        tap(view, view.btnHapticRect)
+        waitFor("vibration on short taps only") { view.selectedButton?.haptic == ButtonHaptic.TAPS }
+        tap(view, view.btnHapticRect)
+        waitFor("vibration off") { view.selectedButton?.haptic == ButtonHaptic.OFF }
+        tap(view, view.btnSaveRect)
+
+        waitFor("the profile to be saved with the button quiet") { saved()?.buttons?.single()?.haptic == ButtonHaptic.OFF }
     }
 
     /** The profile editor's tab only comes back with the screen, so waiting for it proves the HUD editor left. */
