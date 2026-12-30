@@ -160,6 +160,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LanguageManager.init(this)
+        ThemeManager.init(this)
         repository = ProfileRepository.getInstance(this)
         ShizukuManager.init()
 

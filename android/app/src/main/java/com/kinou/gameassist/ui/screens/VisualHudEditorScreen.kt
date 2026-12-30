@@ -18,7 +18,7 @@ import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.repository.ScreenshotManager
 import com.kinou.gameassist.ui.overlay.HudEditorOverlayView
-import com.kinou.gameassist.ui.theme.DarkBackground
+import com.kinou.gameassist.ui.theme.DarkPalette
 import kotlinx.coroutines.launch
 
 @Composable
@@ -93,7 +93,8 @@ fun VisualHudEditorScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            // Dark in both themes: the editor draws white text and neon outlines, as it does over a game
+            .background(DarkPalette.background)
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),

@@ -519,7 +519,7 @@ fun ResponseCurveVisualizer(
                 val h = size.height
 
                 // 1. Grid Lines (25%, 50%, 75%)
-                val gridColor = Color(0x1800F0FF)
+                val gridColor = NeonCyan.copy(alpha = 0.1f)
                 for (i in 1..3) {
                     val frac = i / 4f
                     drawLine(
@@ -538,13 +538,13 @@ fun ResponseCurveVisualizer(
 
                 // 2. Axes
                 drawLine(
-                    color = Color(0x44FFFFFF),
+                    color = TextPrimary.copy(alpha = 0.27f),
                     start = androidx.compose.ui.geometry.Offset(0f, h),
                     end = androidx.compose.ui.geometry.Offset(w, h),
                     strokeWidth = 1.5.dp.toPx()
                 )
                 drawLine(
-                    color = Color(0x44FFFFFF),
+                    color = TextPrimary.copy(alpha = 0.27f),
                     start = androidx.compose.ui.geometry.Offset(0f, 0f),
                     end = androidx.compose.ui.geometry.Offset(0f, h),
                     strokeWidth = 1.5.dp.toPx()

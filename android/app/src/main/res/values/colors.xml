@@ -6,5 +6,6 @@
     <color name="neon_green">#FF00FF66</color>
     <color name="neon_pink">#FFFF0055</color>
     <color name="dark_card">#FF141923</color>
-    <color name="dark_bg">#FF070A0F</color>
+    <!-- Launch screen, same as the background in Color.kt; the dark one is in values-night -->
+    <color name="app_background">#FFF4F7FB</color>
 </resources>
