@@ -616,6 +616,7 @@ fun PublishProfileDialog(
             }
         },
         confirmButton = {
+            val canPublish = selectedProfile != null && title.isNotBlank() && authorName.isNotBlank()
             Button(
                 onClick = {
                     val prof = selectedProfile
@@ -637,14 +638,10 @@ fun PublishProfileDialog(
                         )
                     }
                 },
-                enabled = selectedProfile != null && title.isNotBlank() && authorName.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = NeonCyan,
-                    contentColor = DarkBackground,
-                    disabledContentColor = TextSecondary
-                )
+                enabled = canPublish,
+                colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
             ) {
-                Text(stringResource(R.string.community_publish_btn), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.community_publish_btn), color = if (canPublish) DarkBackground else TextSecondary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

@@ -778,15 +778,12 @@ fun HomeScreen(
                                 }
                             },
                             enabled = !isInstallingUpdate,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NeonGreen,
-                                contentColor = DarkBackground,
-                                disabledContentColor = TextSecondary
-                            )
+                            colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)
                         ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            val installColor = if (isInstallingUpdate) TextSecondary else DarkBackground
+                            Icon(Icons.Default.Download, contentDescription = null, tint = installColor, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.update_dialog_btn_install_now), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(stringResource(R.string.update_dialog_btn_install_now), color = installColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 } else {
