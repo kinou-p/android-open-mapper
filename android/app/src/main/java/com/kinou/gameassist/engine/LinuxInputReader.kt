@@ -265,6 +265,27 @@ class LinuxInputReader(
             exclusive && stillCurrent
 
         /**
+         * PS5 controller mode leaves this node alone: a PlayStation pad by its vendor id or, when
+         * `getevent -pi` gave none, by its name (the same test that picks the PlayStation layout).
+         */
+        internal fun passesThrough(node: GamepadNodeInfo, passThroughSonyPads: Boolean): Boolean =
+            passThroughSonyPads && when (node.vendorId) {
+                null -> node.layoutType == ControllerLayoutType.PLAYSTATION || node.layoutType == ControllerLayoutType.PLAYSTATION_HID_DRIVER
+                else -> DualSenseMapping.passesThrough(node.vendorId, true)
+            }
+
+        /**
+         * No controller node to read: may the reader fall back to `getevent -q`? It reads every
+         * device, so not when nodes were found (all passed through), nor in PS5 controller mode
+         * while Android lists a PlayStation pad that node discovery missed.
+         */
+        internal fun mayReadEveryDevice(nodesFound: Boolean, passThroughSonyPads: Boolean, sonyPadListed: Boolean): Boolean =
+            !nodesFound && !(passThroughSonyPads && sonyPadListed)
+
+        /** The grabbing reader's stderr line for a refused EVIOCGRAB (see [ExclusiveInputReader]). */
+        internal fun isGrabFailure(line: String): Boolean = line.startsWith("EVIOCGRAB failed")
+
+        /**
          * Starts a command as the shell user. Shizuku in the app; the end-to-end tests start it
          * with UiAutomation instead, so a virtual gamepad goes through the real reader.
          */
@@ -597,11 +618,17 @@ class LinuxInputReader(
     /** Serializes start/stop/restart so a queued restart can't outlive the engine's stop. */
     private val lifecycleLock = Any()
 
-    /** The grabbing reader reports on stderr whether the grab worked; keep that in the app log. */
+    /**
+     * The grabbing reader reports on stderr whether the grab worked; keep that in the app log, and
+     * tell the engine when it failed (PS5 controller mode must not replay a pad the game still gets).
+     */
     private fun logReaderMessages(proc: Process, node: String) {
         Thread({
             runCatching {
-                proc.errorStream.bufferedReader().forEachLine { AppLog.i(TAG, "exclusive $node: $it") }
+                proc.errorStream.bufferedReader().forEachLine {
+                    AppLog.i(TAG, "exclusive $node: $it")
+                    if (isGrabFailure(it)) engine.onExclusiveGrabFailed()
+                }
             }
         }, "ExclusiveReaderLog").apply { isDaemon = true }.start()
     }
@@ -631,10 +658,13 @@ class LinuxInputReader(
                 }
                 val allNodes = findGamepadEventNodes()
                 // PS5 controller mode: a real PlayStation pad is left alone, Android and the game get it directly
-                val gamepadNodes = allNodes.filterNot { DualSenseMapping.passesThrough(it.vendorId, passThroughSonyPads) }
-                if (allNodes.isNotEmpty() && gamepadNodes.isEmpty()) {
-                    // Only passed-through pads: no fallback to `getevent -q`, which would read them
-                    // anyway. Nothing to read; the next hotplug restarts the reader.
+                val passThrough = passThroughSonyPads
+                val gamepadNodes = allNodes.filterNot { passesThrough(it, passThrough) }
+                if (gamepadNodes.isEmpty() &&
+                    !mayReadEveryDevice(allNodes.isNotEmpty(), passThrough, passThrough && engine.isSonyPadListed())
+                ) {
+                    // Only passed-through pads (or a PlayStation pad discovery missed): no fallback to
+                    // `getevent -q`, which would read them anyway. Nothing to read; the next hotplug restarts the reader.
                     return@launch
                 }
                 if (!isRunning) {

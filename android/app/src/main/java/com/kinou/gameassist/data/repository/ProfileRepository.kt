@@ -310,6 +310,8 @@ class ProfileRepository internal constructor(context: Context) {
             val imported = json.decodeFromString<GameProfile>(jsonText)
             ensureRolesMigrated(imported)
             imported.customScreenshotPath = sanitizeImportedScreenshotPath(imported.customScreenshotPath)
+            // PS5 controller mode (test) grabs the controller: only the user turns it on, never a shared profile
+            imported.settings.ps5ControllerMode = false
             if (!validateAndSanitizeProfile(imported, localizedDefaultProfileName())) {
                 return null
             }

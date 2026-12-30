@@ -99,7 +99,7 @@ object DualSenseMapping {
     /**
      * Events for a button change. [held] is every engine button held after the change, which the
      * D-pad needs: its hat axis carries both directions. Null for buttons a DualSense doesn't have
-     * (back paddles).
+     * (back paddles), and for a release while another held button still holds the same key.
      */
     fun buttonEvents(name: String, down: Boolean, held: Set<String>): IntArray? {
         val v = if (down) 1 else 0
@@ -109,9 +109,20 @@ object DualSenseMapping {
             // The engine only knows the triggers pulled or not: full or nothing, with the digital button
             "BUTTON_L2" -> intArrayOf(EV_KEY, BTN_TL2, v, EV_ABS, ABS_Z, if (down) AXIS_MAX else 0)
             "BUTTON_R2" -> intArrayOf(EV_KEY, BTN_TR2, v, EV_ABS, ABS_RZ, if (down) AXIS_MAX else 0)
-            else -> BUTTON_CODES[name]?.let { intArrayOf(EV_KEY, it, v) }
+            else -> BUTTON_CODES[name]?.let { code ->
+                // BUTTON_SELECT and BUTTON_BACK share Create: it stays down while either is held
+                if (!down && held.any { BUTTON_CODES[it] == code }) null else intArrayOf(EV_KEY, code, v)
+            }
         }
     }
+
+    /**
+     * Is this Android input device the virtual DualSense OpenMapper just plugged in? A real DualSense
+     * has the same ids but another name ("DualSense Wireless Controller"): it must never be taken
+     * for ours, or the engine would grab the real pad and replay it on a pad that doesn't exist.
+     */
+    fun isOurVirtualPad(vendorId: Int, productId: Int, name: String?): Boolean =
+        vendorId == VENDOR_ID && productId == PRODUCT_ID && name == NAME
 
     /** Both sticks, left on ABS_X / ABS_Y and right on ABS_RX / ABS_RY. */
     fun stickEvents(lx: Float, ly: Float, rx: Float, ry: Float): IntArray = intArrayOf(

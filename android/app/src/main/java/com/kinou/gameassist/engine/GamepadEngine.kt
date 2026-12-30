@@ -357,7 +357,7 @@ class GamepadEngine(
                 // PS5 mode grabs only once its virtual pad is really plugged in: otherwise the
                 // engine maps to touches as usual and the game may need the real pad
                 val apk = if (exclusiveWanted(exclusiveSetting, virtualPad != null, isInjectionSuspended)) context.applicationInfo.sourceDir else null
-                val passThrough = ps5Setting
+                val passThrough = ps5.setting
                 if (linuxReader.exclusiveApkPath == apk && linuxReader.passThroughSonyPads == passThrough) return@synchronized
                 linuxReader.exclusiveApkPath = apk
                 linuxReader.passThroughSonyPads = passThrough
@@ -366,51 +366,32 @@ class GamepadEngine(
         }
     }
 
-    @Volatile private var ps5Setting = false
-
-    /** The virtual pad failed or died: no retry until the setting is switched on again or the engine restarts. */
-    @Volatile private var ps5GaveUp = false
-
     /** PS5 controller mode could not plug its virtual DualSense in, or lost it: the engine is back to touches. */
     var onPs5ModeFailed: (() -> Unit)? = null
 
-    /** PS5 controller mode (test): while set, raw inputs go to this virtual DualSense, not to touches. */
-    @Volatile var virtualPad: VirtualDualSense? = null
-        private set
+    /** PS5 controller mode (test): the virtual DualSense, and when it is plugged in. */
+    private val ps5 = VirtualPadSlot(
+        isRunning = { isRunning },
+        gamepadVendors = { connectedGamepadVendors() },
+        open = { VirtualDualSense.open(appeared = newDualSenseWatcher(), onDead = ::onVirtualPadDead) }
+    )
 
-    /** One open/close at a time; held across the blocking open, so never taken by [stop]. */
-    private val ps5Lock = Any()
-    /** Guards only the swap of [virtualPad]. */
-    private val padLock = Any()
+    /** PS5 controller mode (test): while set, raw inputs go to this virtual DualSense, not to touches. */
+    val virtualPad: VirtualDualSense? get() = ps5.pad
 
     /** Plugs the virtual DualSense in while running with the setting on, unplugs it otherwise. Off the caller's thread. */
     private fun applyPs5Mode() {
         scope.launch(Dispatchers.IO) {
-            synchronized(ps5Lock) {
-                // A real PlayStation pad alone needs no virtual one: it passes through untouched
-                val want = isRunning && ps5Setting && !ps5GaveUp && DualSenseMapping.needsVirtualPad(connectedGamepadVendors())
-                if (want == (virtualPad != null)) return@synchronized
-                if (!want) {
-                    closeVirtualPad()
-                    return@synchronized
+            when (ps5.sync()) {
+                VirtualPadSlot.Change.PLUGGED -> {
+                    // Presses during the open were mapped to touches: their releases now go to the pad
+                    synchronized(comboLock) {
+                        comboRouter.clear()
+                        buttonProcessor.releaseAll()
+                    }
                 }
-                val pad = VirtualDualSense.open(appeared = newDualSenseWatcher(), onDead = ::onVirtualPadDead)
-                if (pad == null) {
-                    ps5GaveUp = true
-                    onPs5ModeFailed?.invoke()
-                    return@synchronized
-                }
-                synchronized(padLock) { virtualPad = pad }
-                // stop() ran during the open: it may have missed the pad
-                if (!isRunning) {
-                    closeVirtualPad()
-                    return@synchronized
-                }
-                // Presses during the open were mapped to touches: their releases now go to the pad
-                synchronized(comboLock) {
-                    comboRouter.clear()
-                    buttonProcessor.releaseAll()
-                }
+                VirtualPadSlot.Change.FAILED -> onPs5ModeFailed?.invoke()
+                else -> {}
             }
             applyExclusiveInput()
         }
@@ -424,11 +405,17 @@ class GamepadEngine(
         }?.vendorId
     }
 
-    /** True once Android lists a DualSense with our ids that wasn't there when this was called. */
+    /**
+     * PS5 controller mode: does Android list a PlayStation pad (or our own virtual one)? The reader
+     * then never falls back to `getevent -q`, which would read every device, that pad included.
+     */
+    internal fun isSonyPadListed(): Boolean = DualSenseMapping.VENDOR_ID in connectedGamepadVendors()
+
+    /** True once Android lists our virtual DualSense that wasn't there when this was called (never a real DualSense). */
     private fun newDualSenseWatcher(): () -> Boolean {
         fun dualSenses(): Set<Int> = inputManager?.inputDeviceIds?.filter { id ->
             inputManager.getInputDevice(id)?.let {
-                it.vendorId == DualSenseMapping.VENDOR_ID && it.productId == DualSenseMapping.PRODUCT_ID
+                DualSenseMapping.isOurVirtualPad(it.vendorId, it.productId, it.name)
             } == true
         }?.toSet().orEmpty()
         val before = dualSenses()
@@ -438,18 +425,23 @@ class GamepadEngine(
     /** Writer thread: uinput died or stalled. Back to touches and the normal (or user-chosen) grab, once. */
     private fun onVirtualPadDead(pad: VirtualDualSense) {
         scope.launch(Dispatchers.IO) {
-            if (virtualPad !== pad) return@launch
-            ps5GaveUp = true
-            closeVirtualPad()
+            if (!ps5.onDead(pad)) return@launch
             onPs5ModeFailed?.invoke()
             applyExclusiveInput()
         }
     }
 
-    private fun closeVirtualPad() {
-        val pad = synchronized(padLock) { virtualPad.also { virtualPad = null } } ?: return
-        pad.releaseAll()
-        pad.close()
+    /**
+     * The grabbing reader could not take a controller (EVIOCGRAB refused): with the virtual DualSense
+     * plugged in, the game would get that controller twice. PS5 mode gives up and the engine goes back
+     * to touches and normal reading, so the controller keeps working.
+     */
+    internal fun onExclusiveGrabFailed() {
+        scope.launch(Dispatchers.IO) {
+            if (!ps5.onGrabFailed()) return@launch
+            onPs5ModeFailed?.invoke()
+            applyExclusiveInput()
+        }
     }
 
     /** Quitte le mode curseur (ex. surcouche impossible à afficher). */
@@ -576,9 +568,7 @@ class GamepadEngine(
     fun setProfile(profile: GameProfile) {
         currentProfile = profile
         exclusiveSetting = profile.settings.exclusiveController
-        val ps5 = profile.settings.ps5ControllerMode
-        if (ps5 && !ps5Setting) ps5GaveUp = false // switched on again: try again
-        ps5Setting = ps5
+        ps5.setSetting(profile.settings.ps5ControllerMode)
         applyExclusiveInput()
         applyPs5Mode()
         cursorSpeed = CursorSpeed.coerce(profile.settings.cursorSpeed)
@@ -616,7 +606,7 @@ class GamepadEngine(
             hapticManager?.registerListener()
             injector.connect()
             linuxReader.start()
-            ps5GaveUp = false
+            ps5.retry()
             applyPs5Mode()
 
             val hz = currentProfile?.settings?.pollingRateHz ?: 120
@@ -766,7 +756,7 @@ class GamepadEngine(
             } catch (_: Exception) {}
             linuxReader.stop()
             gyroSource.stop()
-            closeVirtualPad()
+            ps5.close()
             resetAllInputs()
             hapticManager?.release()
 
