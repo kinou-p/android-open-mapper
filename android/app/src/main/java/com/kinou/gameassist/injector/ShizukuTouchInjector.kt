@@ -32,6 +32,11 @@ open class ShizukuTouchInjector {
 
     open fun isConnected(): Boolean = helper != null
 
+    /** True while [pointerId] is held down: false if its touchDown failed or a reset cancelled it. */
+    open fun isPointerDown(pointerId: Int): Boolean = lock.withLock {
+        helper != null && pointerPool.contains(pointerId)
+    }
+
     private fun handleInjectionError(e: Throwable) {
         if (e is DeadObjectException || e is RemoteException) {
             Log.e(TAG, "Shizuku input binder died or was lost: ${e.message}")

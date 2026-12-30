@@ -36,6 +36,8 @@ class UiAutomationTouchInjector : ShizukuTouchInjector() {
 
     override fun isConnected() = true
 
+    override fun isPointerDown(pointerId: Int) = synchronized(lock) { pointers.containsKey(pointerId) }
+
     override fun touchDown(pointerId: Int, x: Float, y: Float, pressure: Float?) {
         synchronized(lock) {
             if (pointers.isEmpty()) downTime = SystemClock.uptimeMillis()

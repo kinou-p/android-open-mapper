@@ -10,6 +10,7 @@ import com.kinou.gameassist.data.model.CameraConfig
 import com.kinou.gameassist.data.model.GamepadDetector
 import com.kinou.gameassist.data.model.GyroActivation
 import com.kinou.gameassist.data.model.GameProfile
+import com.kinou.gameassist.data.model.MovementMode
 import com.kinou.gameassist.injector.ShizukuTouchInjector
 import com.kinou.gameassist.util.InputDeviceCallbacks
 import kotlinx.coroutines.*
@@ -41,8 +42,9 @@ class GamepadEngine(
      * Complete failsafe reset: zeroes all sticks, triggers, DPad, releases all touch pointers,
      * stops all running rapid-fire jobs, and silences all vibrations.
      * Prevents ghost firing, stuck strafing, and continuous rumble on Bluetooth disconnect.
+     * [controllerLost] is false for the routine resets of the input reader (start, restart).
      */
-    fun resetAllInputs() {
+    fun resetAllInputs(controllerLost: Boolean = false) {
         lx = 0.0f
         ly = 0.0f
         rx = 0.0f
@@ -61,11 +63,15 @@ class GamepadEngine(
         comboRouter.clear()
         if (isCursorMode) setCursorMode(false)
 
-        movementProcessor.release()
         cameraProcessor.release()
         buttonProcessor.releaseAll()
         hapticManager?.stopAllVibrations()
         injector.resetAllPointers()
+        // After the reset, not before: the engine thread may put the joystick finger back down in
+        // between (drag mode always holds one), and the reset would cancel it while the processor
+        // still thinks it is down. Released here, it goes down again on the next
+        // frame, or once the stick moves if the controller was lost.
+        movementProcessor.release(controllerLost)
     }
 
     private val deviceHotplugListener = object : InputManager.InputDeviceListener {
@@ -85,7 +91,7 @@ class GamepadEngine(
                 val wasConnected = hasConnectedGamepad
                 val nowConnected = checkConnectedGamepads()
                 if (wasConnected && !nowConnected) {
-                    resetAllInputs()
+                    resetAllInputs(controllerLost = true)
                 }
                 hapticManager?.refreshGamepadVibrators()
                 linuxReader.restart()
@@ -343,6 +349,9 @@ class GamepadEngine(
         }
     }
 
+    private fun dpadAxis(negative: String, positive: String): Float =
+        (if (positive in pressedRawButtons) 1f else 0f) - (if (negative in pressedRawButtons) 1f else 0f)
+
     /** Quitte le mode curseur (ex. surcouche impossible à afficher). */
     fun exitCursorMode() = setCursorMode(false)
 
@@ -538,17 +547,21 @@ class GamepadEngine(
                             suspendPrepared = false
                             cursorPrepared = false
                             val isAds = ltPressed || buttonProcessor.isAdsActive()
+                            // Drag mode (#64): the D-pad drags the finger too, like an arcade stick
+                            val drag = movementProcessor.config.mode == MovementMode.DRAG
+                            val moveX = if (drag) (lx + dpadAxis("DPAD_LEFT", "DPAD_RIGHT")).coerceIn(-1f, 1f) else lx
+                            val moveY = if (drag) (ly + dpadAxis("DPAD_UP", "DPAD_DOWN")).coerceIn(-1f, 1f) else ly
                             if (buttonProcessor.hasAimButtons()) {
                                 // MOBA profile: the right stick only drives the aim joystick of the game
                                 // (the camera would press the fire zone). The left stick still walks.
                                 cameraProcessor.release()
                                 dropGyro()
-                                movementProcessor.process(lx, ly, false, isFiring = isFiring)
+                                movementProcessor.process(moveX, moveY, false, isFiring = isFiring)
                                 buttonProcessor.processAimJoystick(rx, ry)
                             } else {
                                 val camCfg = cameraProcessor.config
                                 val isAimingOrCamera = isAds || isFiring || rightStickAims(rx, ry, camCfg)
-                                movementProcessor.process(lx, ly, isAimingOrCamera, isFiring = isFiring)
+                                movementProcessor.process(moveX, moveY, isAimingOrCamera, isFiring = isFiring)
                                 var gyroDx = 0f
                                 var gyroDy = 0f
                                 if (camCfg.gyroApplies) {

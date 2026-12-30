@@ -42,5 +42,22 @@ data class JoystickConfig(
     var jiggleRandomness: Float = 0.35f,
 
     @SerialName("jiggle_speed")
-    var jiggleSpeed: Float = 1.0f
+    var jiggleSpeed: Float = 1.0f,
+
+    // DRAG (shmups, issue #64): the finger stays down and the stick drags it anywhere on the
+    // screen at drag_speed, staying where it is when the stick is let go.
+    @SerialName("mode")
+    var mode: MovementMode = MovementMode.JOYSTICK,
+
+    @SerialName("drag_speed")
+    var dragSpeed: Float = 1.0f
 )
+
+@Serializable
+enum class MovementMode {
+    @SerialName("joystick")
+    JOYSTICK,
+
+    @SerialName("drag")
+    DRAG
+}

@@ -21,6 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.kinou.gameassist.MainActivity
 import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.ButtonMode
+import com.kinou.gameassist.data.model.MovementMode
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.GameProfile
 import kotlinx.serialization.json.Json
@@ -200,6 +201,21 @@ class HudEditorE2eTest {
 
         waitFor("both buttons to be saved") { saved()?.buttons?.size == 2 }
         assertTrue(saved()!!.buttons.any { it.id != "hud_a" && it.gamepadButton == "BUTTON_Y" })
+    }
+
+    @Test
+    fun theLeftStickCanDragAnywhereAndItsSpeedIsSaved() {
+        // Shmups (issue #64): the stick drags a held finger across the whole screen
+        val view = editor()!!
+        tap(view, view.width * 0.15f, view.height * 0.70f)
+        waitFor("the left stick to be selected") { view.isJoystickSelected }
+
+        tap(view, view.btnJoyDragRect)
+        tap(view, view.btnDragSpeedIncRect)
+        tap(view, view.btnSaveRect)
+
+        waitFor("drag mode to be saved") { saved()?.joystick?.mode == MovementMode.DRAG }
+        assertEquals(1.25f, saved()!!.joystick.dragSpeed, 0.001f)
     }
 
     @Test

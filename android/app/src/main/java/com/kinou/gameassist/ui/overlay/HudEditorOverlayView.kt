@@ -18,8 +18,10 @@ import com.kinou.gameassist.data.model.ButtonConfig
 import com.kinou.gameassist.data.model.ButtonMode
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.GameProfile
+import com.kinou.gameassist.data.model.MovementMode
 import com.kinou.gameassist.data.repository.ScreenshotManager
 import com.kinou.gameassist.engine.ButtonProcessor
+import com.kinou.gameassist.engine.MovementProcessor
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -414,6 +416,10 @@ class HudEditorOverlayView(
     private var bottomBarHeight = 0f
     private val btnAssignRect = RectF()
     private val btnJoyStrafeRect = RectF()
+    internal val btnJoyDragRect = RectF() // internal: read by the e2e tests
+    internal val btnDragSpeedIncRect = RectF()
+    private val btnDragSpeedDecRect = RectF()
+    private val btnDragSpeedSpdRect = RectF()
     private val btnCamRecoilRect = RectF()
     private val btnCamRecoilIncRect = RectF()
     private val btnCamRecoilDecRect = RectF()
@@ -933,6 +939,7 @@ class HudEditorOverlayView(
                 btnAssignRect
             )
             btnJoyStrafeRect.setEmpty()
+            clearDragButtons()
         } else if (isJoystickSelected) {
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
@@ -955,12 +962,37 @@ class HudEditorOverlayView(
                 if (strafeActive) 0xFF00FF66.toInt() else 0xFF00F0FF.toInt(),
                 btnJoyStrafeRect
             )
+
+            // Drag anywhere (shmups, issue #64): the finger stays down and the stick drags it
+            val drag = profile.joystick.mode == MovementMode.DRAG
+            val dragLabel = context.getString(if (drag) R.string.overlay_drag_on else R.string.overlay_drag_off)
+            buttons += spec(
+                dragLabel,
+                max(100f * density, uiBtnTextPaint.measureText(dragLabel) + 20f * density),
+                strafeTextSize,
+                if (drag) 0xFF00FF66.toInt() else 0xFF243040.toInt(),
+                if (drag) Color.BLACK else Color.WHITE,
+                if (drag) 0xFF00FF66.toInt() else 0xFF00F0FF.toInt(),
+                btnJoyDragRect
+            )
+            if (drag) {
+                val spdText = String.format(java.util.Locale.US, "%.2fx", profile.joystick.dragSpeed)
+                buttons += spec("➕", sizeW, 16f * density, 0xFF243040.toInt(), 0xFF00FF66.toInt(), null, btnDragSpeedIncRect, keepWithNext = true)
+                buttons += spec("➖", sizeW, 16f * density, 0xFF243040.toInt(), 0xFF00FF66.toInt(), null, btnDragSpeedDecRect, keepWithNext = true)
+                buttons += spec(
+                    spdText, 48f * density, 12f * density,
+                    0xFF141A22.toInt(), 0xFF00FF66.toInt(), 0xFF00FF66.toInt(), btnDragSpeedSpdRect
+                )
+            } else {
+                clearDragButtons()
+            }
         } else if (isCameraSelected) {
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
             btnAssignRect.setEmpty()
             btnJoyStrafeRect.setEmpty()
+            clearDragButtons()
 
             val recoilActive = profile.camera.antiRecoilEnabled
             val recoilLabel = if (recoilActive) context.getString(R.string.overlay_recoil_on) else context.getString(R.string.overlay_recoil_off)
@@ -995,6 +1027,7 @@ class HudEditorOverlayView(
             btnJitterRect.setEmpty()
             btnAssignRect.setEmpty()
             btnJoyStrafeRect.setEmpty()
+            clearDragButtons()
             btnCamRecoilRect.setEmpty()
             btnCamRecoilIncRect.setEmpty()
             btnCamRecoilDecRect.setEmpty()
@@ -1076,6 +1109,13 @@ class HudEditorOverlayView(
         ButtonMode.HOLD -> context.getString(R.string.overlay_mode_hold_badge)
         ButtonMode.TAP -> context.getString(R.string.overlay_mode_tap_badge)
         ButtonMode.RAPID_FIRE -> context.getString(R.string.overlay_mode_rapid_badge)
+    }
+
+    private fun clearDragButtons() {
+        btnJoyDragRect.setEmpty()
+        btnDragSpeedIncRect.setEmpty()
+        btnDragSpeedDecRect.setEmpty()
+        btnDragSpeedSpdRect.setEmpty()
     }
 
     private fun modeColorFor(mode: ButtonMode): Int = when (mode) {
@@ -1427,6 +1467,29 @@ class HudEditorOverlayView(
                         performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                         invalidate()
                         return true
+                    }
+
+                    // ✋ Drag anywhere toggle and its speed
+                    if (isJoystickSelected) {
+                        if (btnJoyDragRect.contains(tx, ty)) {
+                            val joy = profile.joystick
+                            joy.mode = if (joy.mode == MovementMode.DRAG) MovementMode.JOYSTICK else MovementMode.DRAG
+                            performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                            invalidate()
+                            return true
+                        }
+                        val step = when {
+                            btnDragSpeedIncRect.contains(tx, ty) -> MovementProcessor.DRAG_SPEED_STEP
+                            btnDragSpeedDecRect.contains(tx, ty) -> -MovementProcessor.DRAG_SPEED_STEP
+                            else -> 0f
+                        }
+                        if (step != 0f) {
+                            profile.joystick.dragSpeed = (profile.joystick.dragSpeed + step)
+                                .coerceIn(MovementProcessor.DRAG_SPEED_MIN, MovementProcessor.DRAG_SPEED_MAX)
+                            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            invalidate()
+                            return true
+                        }
                     }
 
                     // 🎯 Camera Recoil Toggle & Speed
