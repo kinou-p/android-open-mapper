@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.*
 import android.os.Build
 import android.view.HapticFeedbackConstants
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -81,11 +82,13 @@ class HudEditorOverlayView(
         get() = opacitySteps[opacityIndex]
 
     // Gamepad Live State
-    private val activeGamepadKeys = mutableSetOf<String>()
+    internal val activeGamepadKeys = mutableSetOf<String>()
     // Touches appuyées pendant l'apprentissage (combo : "BUTTON_R1+BUTTON_X")
     private val learnChord = mutableListOf<String>()
-    private var liveLsX = 0f
-    private var liveLsY = 0f
+    internal var liveLsX = 0f
+        private set
+    internal var liveLsY = 0f
+        private set
     private var liveRsX = 0f
     private var liveRsY = 0f
 
@@ -1576,15 +1579,15 @@ class HudEditorOverlayView(
                     }
                     "CAMERA" -> {
                         val c = profile.camera
-                        val curW = c.rectX2 - c.rectX1
-                        val curH = c.rectY2 - c.rectY1
+                        val curW = EditorInput.clampZoneSize(c.rectX2 - c.rectX1)
+                        val curH = EditorInput.clampZoneSize(c.rectY2 - c.rectY1)
 
                         when (activeCamHandle) {
                             CamHandle.BODY -> if (RightStickCircle.shown(c)) {
                                 RightStickCircle.moveZoneTo(c, (tx - dragOffsetX) / w, (ty - dragOffsetY) / h, w, h)
                             } else {
-                                val newX1 = ((tx - dragOffsetX) / w).coerceIn(0.01f, 0.99f - curW)
-                                val newY1 = ((ty - dragOffsetY) / h).coerceIn(0.01f, 0.99f - curH)
+                                val newX1 = EditorInput.clampZoneStart((tx - dragOffsetX) / w, curW)
+                                val newY1 = EditorInput.clampZoneStart((ty - dragOffsetY) / h, curH)
                                 c.rectX1 = newX1
                                 c.rectY1 = newY1
                                 c.rectX2 = newX1 + curW
@@ -1644,10 +1647,10 @@ class HudEditorOverlayView(
             }
             "CAMERA" -> {
                 val c = profile.camera
-                val w = c.rectX2 - c.rectX1
-                val h = c.rectY2 - c.rectY1
-                c.rectX1 = (c.rectX1 + dx).coerceIn(0.01f, 0.99f - w)
-                c.rectY1 = (c.rectY1 + dy).coerceIn(0.01f, 0.99f - h)
+                val w = EditorInput.clampZoneSize(c.rectX2 - c.rectX1)
+                val h = EditorInput.clampZoneSize(c.rectY2 - c.rectY1)
+                c.rectX1 = EditorInput.clampZoneStart(c.rectX1 + dx, w)
+                c.rectY1 = EditorInput.clampZoneStart(c.rectY1 + dy, h)
                 c.rectX2 = c.rectX1 + w
                 c.rectY2 = c.rectY1 + h
             }
@@ -1741,6 +1744,7 @@ class HudEditorOverlayView(
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (event != null && EditorInput.isMadeUpFromStick(event.flags)) return true
         val keyName = keyCodeToGamepadKey(keyCode)
         if (keyName != null) {
             if (isLearning && selectedButton != null) {
@@ -1756,6 +1760,7 @@ class HudEditorOverlayView(
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (event != null && EditorInput.isMadeUpFromStick(event.flags)) return true
         val keyName = keyCodeToGamepadKey(keyCode)
         if (keyName != null) {
             activeGamepadKeys.remove(keyName)
@@ -1816,7 +1821,9 @@ class HudEditorOverlayView(
         liveRsY = if (abs(rawRsY) > 0.08f) rawRsY else 0f
 
         invalidate()
-        return super.onGenericMotionEvent(event)
+        // Say the stick move was used: otherwise Android turns it into made-up D-pad arrow presses (#70).
+        return event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
+            super.onGenericMotionEvent(event)
     }
 
     fun releaseBitmap() {
