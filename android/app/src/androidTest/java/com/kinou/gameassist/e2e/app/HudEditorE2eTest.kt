@@ -203,6 +203,55 @@ class HudEditorE2eTest {
     }
 
     @Test
+    fun anAddedButtonHoldsItsFingerLikeTheControllerButton() {
+        // A Tap button lifts its finger at once even when held, which most games do not expect
+        val view = editor()!!
+
+        tap(view, view.btnAddRect)
+        waitFor("the new button to be selected") { view.selectedButton?.id != null && view.selectedButton?.id != "hud_a" }
+        tap(view, view.btnSaveRect)
+
+        waitFor("both buttons to be saved") { saved()?.buttons?.size == 2 }
+        assertEquals(ButtonMode.HOLD, saved()!!.buttons.single { it.id != "hud_a" }.mode)
+    }
+
+    @Test
+    fun theModeMenuSaysWhatEachModeDoes() {
+        val view = editor()!!
+        tap(view, view.width * 0.5f, view.height * 0.5f)
+        waitFor("the button to be selected") { view.selectedButton?.id == "hud_a" }
+
+        tap(view, view.btnModeRect)
+
+        waitFor("the mode menu to open") { view.menuRowRects.size == ButtonMode.entries.size }
+        assertEquals(
+            listOf(R.string.overlay_mode_hold_menu, R.string.overlay_mode_tap_menu, R.string.overlay_mode_rapid_menu).map(::text),
+            view.menuRowLabels
+        )
+    }
+
+    @Test
+    fun theModeButtonIsWideEnoughForItsLabel() {
+        // The bottom bar used a fixed 92 dp Mode button: "Modo: 1× TOQUE" was clipped
+        val view = editor()!!
+        tap(view, view.width * 0.5f, view.height * 0.5f)
+        waitFor("the button to be selected") { view.selectedButton?.id == "hud_a" }
+        waitFor("the Mode button to be drawn") { !view.btnModeRect.isEmpty }
+
+        val density = context.resources.displayMetrics.density
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            isFakeBoldText = true
+            textSize = 12.5f * density
+        }
+        val label = context.getString(R.string.overlay_mode_label, text(R.string.overlay_mode_tap_badge))
+        val textWidth = paint.measureText(label)
+        assertTrue(
+            "Mode button ${view.btnModeRect.width()} px is narrower than its label $textWidth px",
+            view.btnModeRect.width() >= textWidth
+        )
+    }
+
+    @Test
     fun aDeletedButtonIsGoneFromTheSavedProfile() {
         val view = editor()!!
         tap(view, view.width * 0.5f, view.height * 0.5f)

@@ -406,7 +406,10 @@
     <string name="overlay_role_aim_badge">🕹️ APUNTAR</string>
     <string name="overlay_mode_rapid_badge">RAPID ⚡</string>
     <string name="overlay_mode_hold_badge">MANT</string>
-    <string name="overlay_mode_tap_badge">TOQUE</string>
+    <string name="overlay_mode_tap_badge">1× TOQUE</string>
+    <string name="overlay_mode_hold_menu">MANT · el dedo sigue al botón</string>
+    <string name="overlay_mode_tap_menu">1× TOQUE · un toque rápido, aunque lo mantengas</string>
+    <string name="overlay_mode_rapid_menu">RAPID ⚡ · toca una y otra vez mientras lo mantienes</string>
     <string name="overlay_strafe_on">⚡ Strafe: ON</string>
     <string name="overlay_strafe_off">⚡ Strafe: OFF</string>
     <string name="overlay_recoil_on">🎯 Retroceso: ON</string>
