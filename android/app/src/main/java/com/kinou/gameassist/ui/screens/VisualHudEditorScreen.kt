@@ -19,6 +19,8 @@ import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.repository.ScreenshotManager
 import com.kinou.gameassist.ui.overlay.HudEditorOverlayView
 import com.kinou.gameassist.ui.theme.DarkPalette
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.launch
 
 @Composable
@@ -55,6 +57,8 @@ fun VisualHudEditorScreen(
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
             activity?.requestedOrientation = previousOrientation
+            // The editor view hides the system bars; hidden, they leave a black strip on the other screens
+            activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView).show(WindowInsetsCompat.Type.systemBars()) }
             editorViewRef?.releaseBitmap()
             screenshotBitmap?.let { bmp ->
                 if (!bmp.isRecycled) {

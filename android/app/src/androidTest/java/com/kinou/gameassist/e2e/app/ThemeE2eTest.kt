@@ -2,6 +2,8 @@ package com.kinou.gameassist.e2e.app
 
 import android.content.res.Configuration
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -10,7 +12,11 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kinou.gameassist.MainActivity
@@ -19,6 +25,7 @@ import com.kinou.gameassist.e2e.waitFor
 import com.kinou.gameassist.ui.theme.ThemeManager
 import com.kinou.gameassist.ui.theme.ThemeMode
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -96,6 +103,27 @@ class ThemeE2eTest {
 
         // White labels and neon outlines cannot be seen on a light page
         waitFor("the editor's dark page") { brightness() < 0.1f }
+        waitFor("the phone's bars to be hidden") { !barsVisible() }
+
+        Espresso.pressBack()
+        waitFor("the phone's bars to come back") { barsVisible() }
+    }
+
+    private fun barsVisible(): Boolean {
+        val insets = ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
+        return insets?.isVisible(WindowInsetsCompat.Type.statusBars()) == true
+    }
+
+    @Test
+    fun theShareReportButtonHasLightTextOnItsDarkColor() {
+        ThemeManager.setMode(context, ThemeMode.LIGHT)
+        waitForScreen(dark = false)
+        rule.onNodeWithText(text(R.string.bug_report_title)).performScrollTo().performClick()
+
+        val pixels = rule.onNodeWithText(text(R.string.bug_report_share)).captureToImage().toPixelMap()
+        val luminances = (0 until pixels.width).flatMap { x -> (0 until pixels.height).map { y -> pixels[x, y].luminance() } }
+        assertTrue("light text", luminances.max() > 0.8f)
+        assertTrue("no black text", luminances.min() > 0.05f)
     }
 
     @Test

@@ -199,7 +199,7 @@ fun BugReportScreen(
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.bug_report_share), fontSize = 12.sp)
+                    Text(stringResource(R.string.bug_report_share), color = DarkBackground, fontSize = 12.sp)
                 }
             }
         }
