@@ -1,5 +1,6 @@
 package com.kinou.gameassist.e2e.app
 
+import android.view.KeyEvent
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -154,5 +155,60 @@ class ProfileSettingsE2eTest {
         clickChoiceUnder(R.string.cursor_exit_title, "Y")
         waitFor("Y to be the exit") { saved()?.settings?.cursorExitButton == "BUTTON_Y" }
         assertEquals("the click is still R2", "BUTTON_R2", saved()?.settings?.cursorClickButton)
+    }
+
+    /** A button pressed on the controller, as Android sends it to the app. */
+    private fun pressOnController(keyCode: Int) {
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            rule.runOnUiThread { rule.activity.dispatchKeyEvent(KeyEvent(action, keyCode)) }
+            rule.waitForIdle()
+        }
+    }
+
+    /** Taps the "Press a button" of [title]: they are in the same order as [titles]. */
+    private fun learn(title: Int) {
+        val titles = listOf(R.string.cursor_shortcut_first, R.string.cursor_shortcut_second, R.string.cursor_click_title, R.string.cursor_exit_title)
+        rule.onAllNodesWithText(text(R.string.learn_button))[titles.indexOf(title)].performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.learn_button_waiting)).assertExists()
+    }
+
+    @Test
+    fun theCursorButtonsAreLearnedByPressingThem() {
+        rule.onNodeWithText(text(R.string.tab_movement_title)).performClick()
+
+        learn(R.string.cursor_shortcut_first)
+        pressOnController(KeyEvent.KEYCODE_BUTTON_SELECT)
+        waitFor("Select + R3") { saved()?.settings?.cursorShortcut == listOf("BUTTON_SELECT", "BUTTON_THUMBR") }
+
+        learn(R.string.cursor_shortcut_second)
+        pressOnController(KeyEvent.KEYCODE_BUTTON_Y)
+        waitFor("Select + Y") { saved()?.settings?.cursorShortcut == listOf("BUTTON_SELECT", "BUTTON_Y") }
+
+        // B leaves the cursor: taking it for the click moves the exit to the old click button
+        learn(R.string.cursor_click_title)
+        pressOnController(KeyEvent.KEYCODE_BUTTON_B)
+        waitFor("B to click and A to exit") {
+            saved()?.settings?.let { it.cursorClickButton == "BUTTON_B" && it.cursorExitButton == "BUTTON_A" } == true
+        }
+
+        // Nothing is waiting any more: a press changes nothing
+        rule.onNodeWithText(text(R.string.learn_button_waiting)).assertDoesNotExist()
+        pressOnController(KeyEvent.KEYCODE_BUTTON_X)
+        rule.waitForIdle()
+        assertEquals("BUTTON_B", saved()?.settings?.cursorClickButton)
+    }
+
+    @Test
+    fun aButtonTheCursorCannotUseIsRefusedAndTheNextOneIsTaken() {
+        rule.onNodeWithText(text(R.string.tab_movement_title)).performClick()
+
+        learn(R.string.cursor_exit_title)
+        pressOnController(KeyEvent.KEYCODE_DPAD_UP)
+        rule.waitForIdle()
+        rule.onNodeWithText(text(R.string.learn_button_refused)).assertExists()
+        assertEquals("not changed", "BUTTON_B", saved()?.settings?.cursorExitButton)
+
+        pressOnController(KeyEvent.KEYCODE_BUTTON_X)
+        waitFor("X to be the exit") { saved()?.settings?.cursorExitButton == "BUTTON_X" }
     }
 }

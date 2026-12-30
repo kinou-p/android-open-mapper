@@ -484,6 +484,9 @@
     <string name="cursor_shortcut_second">Deuxième bouton</string>
     <string name="cursor_click_title">Bouton de clic du curseur</string>
     <string name="cursor_exit_title">Bouton pour quitter le curseur</string>
+    <string name="learn_button">Appuyer sur un bouton</string>
+    <string name="learn_button_waiting">Appuyez dessus sur la manette… (toucher pour annuler)</string>
+    <string name="learn_button_refused">Ce bouton ne peut pas être utilisé ici. Appuyez sur un autre.</string>
     <string name="moba_section_title">Boutons de visée MOBA</string>
     <string name="moba_section_desc">Boutons au rôle Viser (défini dans léditeur HUD) : maintenir pour appuyer sur le joystick de visée du jeu, bouger le stick droit pour viser, relâcher pour tirer.</string>
     <string name="moba_aim_radius_label">Portée de visée (distance de glissement)</string>

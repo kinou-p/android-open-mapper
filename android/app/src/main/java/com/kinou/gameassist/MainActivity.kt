@@ -427,6 +427,7 @@ class MainActivity : AppCompatActivity() {
                                         profile = prof,
                                         liveRx = liveRx.floatValue,
                                         liveRy = liveRy.floatValue,
+                                        pressedButtons = pressedButtons,
                                         onSaveProfile = { updated ->
                                             lifecycleScope.launch { repository.saveProfileAsync(updated) }
                                             if (shouldPushLiveProfileUpdate(updated.id, selectedProfile?.id)) {

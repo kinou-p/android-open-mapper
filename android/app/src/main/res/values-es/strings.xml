@@ -486,6 +486,9 @@
     <string name="cursor_shortcut_second">Segundo botón</string>
     <string name="cursor_click_title">Botón de clic del cursor</string>
     <string name="cursor_exit_title">Botón para salir del cursor</string>
+    <string name="learn_button">Pulsar un botón</string>
+    <string name="learn_button_waiting">Púlsalo en el mando… (toca para cancelar)</string>
+    <string name="learn_button_refused">Ese botón no se puede usar aquí. Pulsa otro.</string>
     <string name="moba_section_title">Botones de apuntado MOBA</string>
     <string name="moba_section_desc">Botones con el rol Apuntar (se define en el editor HUD): mantén para pulsar el joystick de apuntado del juego, mueve el stick derecho para apuntar y suelta para disparar.</string>
     <string name="moba_aim_radius_label">Alcance de apuntado (distancia de arrastre)</string>

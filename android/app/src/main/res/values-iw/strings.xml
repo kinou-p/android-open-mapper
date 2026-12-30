@@ -457,6 +457,9 @@
     <string name="cursor_shortcut_second">כפתור שני</string>
     <string name="cursor_click_title">כפתור לחיצה של הסמן</string>
     <string name="cursor_exit_title">כפתור יציאה מהסמן</string>
+    <string name="learn_button">לחיצה על כפתור</string>
+    <string name="learn_button_waiting">לחצו עליו בבקר… (הקישו לביטול)</string>
+    <string name="learn_button_refused">אי אפשר להשתמש בכפתור הזה כאן. לחצו על כפתור אחר.</string>
     <string name="moba_section_title">כפתורי כיוון MOBA</string>
     <string name="moba_section_desc">כפתורים עם תפקיד כיוון (מוגדר בעורך ה-HUD): החזק כדי ללחוץ על ג\'ויסטיק הכיוון במשחק, הזז את המקל הימני כדי לכוון, ושחרר כדי לירות.</string>
     <string name="moba_aim_radius_label">טווח כיוון (מרחק גרירה)</string>

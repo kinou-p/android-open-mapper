@@ -486,6 +486,9 @@
     <string name="cursor_shortcut_second">Second button</string>
     <string name="cursor_click_title">Cursor click button</string>
     <string name="cursor_exit_title">Cursor exit button</string>
+    <string name="learn_button">Press a button</string>
+    <string name="learn_button_waiting">Press it on the controller… (tap to cancel)</string>
+    <string name="learn_button_refused">That button cannot be used here. Press another one.</string>
     <string name="moba_section_title">MOBA aim buttons</string>
     <string name="moba_section_desc">Buttons with the Aim role (set in the HUD editor): hold to press the game aim joystick, move the right stick to aim, release to fire.</string>
     <string name="moba_aim_radius_label">Aim range (drag distance)</string>
