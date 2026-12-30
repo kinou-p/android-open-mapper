@@ -19,6 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -207,7 +210,7 @@ fun ProfileEditScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .heightIn(min = 44.dp)
                 ) {
                     Icon(Icons.Default.DashboardCustomize, contentDescription = null, tint = DarkBackground, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
@@ -218,47 +221,8 @@ fun ProfileEditScreen(
                         fontSize = 13.sp
                     )
                 }
-                HorizontalDivider(color = DarkCardBorder, thickness = 1.dp)
 
-                // ==========================================
-                // BARRE D'ONGLETS SUB-TABS PILULES
-                // ==========================================
-                val subTabs = listOf(
-                    stringResource(R.string.tab_aim_title) to 0,
-                    stringResource(R.string.tab_movement_title) to 1,
-                    stringResource(R.string.tab_haptic_title) to 2
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(DarkSurface, RoundedCornerShape(12.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    subTabs.forEach { (title, index) ->
-                        val isTabActive = selectedTab == index
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isTabActive) NeonCyan else Color.Transparent)
-                                .clickable { selectedTab = index }
-                                .padding(vertical = 7.dp, horizontal = 2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = title,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                fontWeight = if (isTabActive) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isTabActive) DarkBackground else TextSecondary
-                            )
-                        }
-                    }
-                }
+                ProfileTabs(selectedTab, onSelect = { selectedTab = it })
 
                 // ==========================================
                 // TAB 0 : 🎯 VISÉE & CAMÉRA
@@ -1440,5 +1404,42 @@ private fun StickSwitch(title: String, description: String, checked: Boolean, on
                 uncheckedTrackColor = DarkSurface
             )
         )
+    }
+}
+
+/** Real tabs with a line under the open one: as filled pills they looked like the option buttons below. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ProfileTabs(selectedTab: Int, onSelect: (Int) -> Unit) {
+    val titles = listOf(R.string.tab_aim_title, R.string.tab_movement_title, R.string.tab_haptic_title)
+    SecondaryTabRow(
+        selectedTabIndex = selectedTab,
+        containerColor = Color.Transparent,
+        // Each tab draws its own line: Material's moving one leaves the screen in right-to-left languages
+        indicator = {},
+        divider = { HorizontalDivider(color = DarkCardBorder, thickness = 1.dp) }
+    ) {
+        titles.forEachIndexed { index, title ->
+            val selected = selectedTab == index
+            Tab(
+                selected = selected,
+                onClick = { onSelect(index) },
+                modifier = Modifier.drawBehind {
+                    val line = 3.dp.toPx()
+                    if (selected) drawRect(NeonCyan, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+                },
+                text = {
+                    Text(
+                        text = stringResource(title),
+                        color = if (selected) NeonCyan else TextSecondary,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            )
+        }
     }
 }
