@@ -116,7 +116,8 @@ class ActiveProfileE2eTest {
     @Test
     fun aDeletedProfileIsNotUsedWhenTheOverlayRestarts() {
         startOverlay(custom.id)
-        waitFor("the overlay to run the custom profile") { OverlayService.activeProfileIdFlow.value == custom.id }
+        // Running, not only the profile: Android kills the app if a service is stopped before its notification is up
+        waitFor("the overlay to run the custom profile") { OverlayService.isServiceRunning && OverlayService.activeProfileIdFlow.value == custom.id }
         stopOverlay()
 
         deleteThroughTheProfileManager()
