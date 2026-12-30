@@ -346,6 +346,20 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun anImportedProfileNeverTurnsOnPs5ControllerMode() {
+        val repo = ProfileRepository(TestContext(tempFolder.newFolder("import_ps5")))
+        val shared = GameProfile(id = "shared_ps5", name = "Shared")
+        shared.settings.ps5ControllerMode = true
+        shared.settings.cursorSpeed = 1.5f
+
+        val imported = repo.importProfileFromJson(repo.exportProfileToJson(shared))!!
+
+        assertFalse("only the user turns it on", imported.settings.ps5ControllerMode)
+        assertFalse("saved off too", repo.getProfile(imported.id)!!.settings.ps5ControllerMode)
+        assertEquals("other settings kept", 1.5f, imported.settings.cursorSpeed, 0f)
+    }
+
+    @Test
     fun importProfileFromJsonReturnsNullWhenTheProfileCannotBeSaved() {
         val baseDir = tempFolder.newFolder("import_save_failure")
         File(baseDir, "profiles").writeText("not a directory")

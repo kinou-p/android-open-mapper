@@ -95,6 +95,7 @@ fun ProfileEditScreen(
     var aimDeadzone by remember(profile.id) { mutableFloatStateOf(AimSettings.coerceDeadzone(profile.settings.aimDeadzone)) }
     var responseCurve by remember(profile.id) { mutableStateOf(profile.camera.responseCurve) }
     var exclusiveController by remember(profile.id) { mutableStateOf(profile.settings.exclusiveController) }
+    var ps5ControllerMode by remember(profile.id) { mutableStateOf(profile.settings.ps5ControllerMode) }
     var leftStickEnabled by remember(profile.id) { mutableStateOf(profile.joystick.enabled) }
     var cameraEnabled by remember(profile.id) { mutableStateOf(profile.camera.enabled) }
     var cameraMode by remember(profile.id) { mutableStateOf(profile.camera.mode) }
@@ -921,6 +922,43 @@ fun ProfileEditScreen(
                                 onCheckedChange = {
                                     exclusiveController = it
                                     profile.settings.exclusiveController = it
+                                    onSave()
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = DarkBackground,
+                                    checkedTrackColor = NeonPink,
+                                    uncheckedThumbColor = TextSecondary,
+                                    uncheckedTrackColor = DarkSurface
+                                )
+                            )
+                        }
+
+                        HorizontalDivider(color = DarkCardBorder.copy(alpha = 0.5f), thickness = 1.dp)
+
+                        // Test version: replay the controller as a virtual DualSense (PS Remote Play)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.ps5_controller_mode_title),
+                                    color = TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    stringResource(R.string.ps5_controller_mode_desc),
+                                    color = TextSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Switch(
+                                checked = ps5ControllerMode,
+                                onCheckedChange = {
+                                    ps5ControllerMode = it
+                                    profile.settings.ps5ControllerMode = it
                                     onSave()
                                 },
                                 colors = SwitchDefaults.colors(

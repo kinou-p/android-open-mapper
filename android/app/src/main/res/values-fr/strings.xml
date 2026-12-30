@@ -101,6 +101,9 @@
     <string name="camera_enabled_desc">Désactivez si le jeu lit déjà lui-même le stick droit, ou pour un profil curseur seul (L3+R3).</string>
     <string name="exclusive_controller_title">🔒 Cacher la manette au jeu</string>
     <string name="exclusive_controller_desc">Pour les jeux qui lisent aussi la manette eux-mêmes (caméra inversée, entrées en double). Pendant le mapping, seul OpenMapper reçoit la manette et le jeu ne voit que les touchers. À laisser désactivé pour les autres jeux. Tant que c’est activé, l’écran de test manette de l’app ne voit pas la manette.</string>
+    <string name="ps5_controller_mode_title">🎮 Mode manette PS5 (test)</string>
+    <string name="ps5_controller_mode_desc">Version de test. Pendant le mapping, OpenMapper prend ta manette et la rejoue comme une DualSense PS5 virtuelle au lieu de toucher l’écran, pour que les apps comme PS Remote Play voient une vraie manette PlayStation et cachent leurs boutons à l’écran. Les boutons du profil ne sont pas utilisés tant que c’est activé.</string>
+    <string name="ps5_controller_mode_failed">Mode manette PS5 : la DualSense virtuelle n’a pas pu être créée ou s’est arrêtée. Retour au mapping normal.</string>
     <string name="tab_buttons_title">🎮 Touches</string>
     <string name="tab_haptic_title">📳 Haptique</string>
     <string name="profile_copied_toast">Profil copié dans le presse-papier !</string>

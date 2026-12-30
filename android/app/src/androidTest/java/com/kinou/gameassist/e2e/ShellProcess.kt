@@ -16,11 +16,22 @@ class ShellProcess private constructor(private val cmd: Array<String>) : Process
     private val fds = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRw("sh")
     private val output = ParcelFileDescriptor.AutoCloseInputStream(fds[0])
 
+    /** The command's pid: the shell prints its own, then replaces itself with the command. */
+    private val pid: String?
+
     init {
         // One line then end of input: the shell replaces itself with the command
         ParcelFileDescriptor.AutoCloseOutputStream(fds[1]).use { input ->
-            input.write("exec ${cmd.joinToString(" ", transform = ::quoted)}\n".toByteArray())
+            input.write("echo \$\$; exec ${cmd.joinToString(" ", transform = ::quoted)}\n".toByteArray())
         }
+        // Read byte by byte: what follows the pid line is the command's (binary) output
+        val line = StringBuilder()
+        while (true) {
+            val b = output.read()
+            if (b < 0 || b == '\n'.code) break
+            line.append(b.toChar())
+        }
+        pid = line.toString().trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
     }
 
     override fun getInputStream(): InputStream = output
@@ -30,12 +41,14 @@ class ShellProcess private constructor(private val cmd: Array<String>) : Process
     override fun exitValue(): Int = 0
     override fun destroy() {
         runCatching { output.close() }
-        // Closing the pipe does not end a command waiting for input (`cat` on an idle pad): end it by name
+        // Closing the pipe does not end a command waiting for input (`cat` on an idle pad): end it.
+        // By pid, not by name: a restart starts the same command again, which must survive.
         runCatching {
             val fds = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommandRw("sh")
             fds[0].close()
             ParcelFileDescriptor.AutoCloseOutputStream(fds[1]).use { input ->
-                input.write("pkill -f -x ${quoted(cmd.joinToString(" "))}\n".toByteArray())
+                val kill = if (pid != null) "kill $pid" else "pkill -f -x ${quoted(cmd.joinToString(" "))}"
+                input.write("$kill\n".toByteArray())
             }
         }
     }

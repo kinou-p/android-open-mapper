@@ -101,6 +101,9 @@
     <string name="camera_enabled_desc">Desactívalo si el juego ya lee el stick derecho, o para un perfil solo de cursor (L3+R3).</string>
     <string name="exclusive_controller_title">🔒 Ocultar el mando al juego</string>
     <string name="exclusive_controller_desc">Para juegos que también leen el mando por su cuenta (cámara invertida, entradas dobles). Mientras se mapea, solo OpenMapper recibe el mando y el juego solo ve toques. Déjalo desactivado para otros juegos. Mientras está activo, la pantalla de prueba del mando de la app no ve el mando.</string>
+    <string name="ps5_controller_mode_title">🎮 Modo mando de PS5 (prueba)</string>
+    <string name="ps5_controller_mode_desc">Versión de prueba. Mientras se mapea, OpenMapper toma tu mando y lo reproduce como un DualSense de PS5 virtual en lugar de tocar la pantalla, para que apps como PS Remote Play vean un mando PlayStation real y oculten sus botones en pantalla. Los botones del perfil no se usan mientras está activo.</string>
+    <string name="ps5_controller_mode_failed">Modo mando de PS5: no se pudo crear el DualSense virtual o dejó de funcionar. Se vuelve al mapeo normal.</string>
     <string name="tab_buttons_title">🎮 Botones</string>
     <string name="tab_haptic_title">📳 Háptica</string>
     <string name="profile_copied_toast">¡Perfil copiado al portapapeles!</string>
