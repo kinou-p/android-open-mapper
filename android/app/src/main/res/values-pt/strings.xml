@@ -484,4 +484,8 @@
     <string name="moba_section_desc">Botões com a função Mirar (definida no editor HUD): segure para pressionar o joystick de mira do jogo, mova o analógico direito para mirar e solte para atirar.</string>
     <string name="moba_aim_radius_label">Alcance da mira (distância de arrasto)</string>
     <string name="moba_aim_deadzone_label">Zona morta do analógico direito</string>
+    <string name="theme_title">Tema</string>
+    <string name="theme_system">Igual ao telefone</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
 </resources>

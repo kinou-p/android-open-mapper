@@ -18,7 +18,9 @@ import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.repository.ScreenshotManager
 import com.kinou.gameassist.ui.overlay.HudEditorOverlayView
-import com.kinou.gameassist.ui.theme.DarkBackground
+import com.kinou.gameassist.ui.theme.DarkPalette
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.launch
 
 @Composable
@@ -55,6 +57,8 @@ fun VisualHudEditorScreen(
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
             activity?.requestedOrientation = previousOrientation
+            // The editor view hides the system bars; hidden, they leave a black strip on the other screens
+            activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView).show(WindowInsetsCompat.Type.systemBars()) }
             editorViewRef?.releaseBitmap()
             screenshotBitmap?.let { bmp ->
                 if (!bmp.isRecycled) {
@@ -93,7 +97,8 @@ fun VisualHudEditorScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            // Dark in both themes: the editor draws white text and neon outlines, as it does over a game
+            .background(DarkPalette.background)
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),

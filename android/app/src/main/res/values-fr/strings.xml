@@ -482,4 +482,8 @@
     <string name="moba_section_desc">Boutons au rôle Viser (défini dans léditeur HUD) : maintenir pour appuyer sur le joystick de visée du jeu, bouger le stick droit pour viser, relâcher pour tirer.</string>
     <string name="moba_aim_radius_label">Portée de visée (distance de glissement)</string>
     <string name="moba_aim_deadzone_label">Zone morte du stick droit</string>
+    <string name="theme_title">Thème</string>
+    <string name="theme_system">Comme le téléphone</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
 </resources>

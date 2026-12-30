@@ -958,7 +958,7 @@ fun AbxyDiamondCluster(pressedButtons: Set<String>) {
         AbxyButton(
             letter = "Y",
             subSymbol = "▲",
-            activeColor = Color(0xFFFFCC00),
+            activeColor = NeonYellow,
             isPressed = isY,
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -968,7 +968,7 @@ fun AbxyDiamondCluster(pressedButtons: Set<String>) {
         AbxyButton(
             letter = "B",
             subSymbol = "●",
-            activeColor = Color(0xFFFF0055),
+            activeColor = NeonPink,
             isPressed = isB,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -978,7 +978,7 @@ fun AbxyDiamondCluster(pressedButtons: Set<String>) {
         AbxyButton(
             letter = "A",
             subSymbol = "✖",
-            activeColor = Color(0xFF00FF66),
+            activeColor = NeonGreen,
             isPressed = isA,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -988,7 +988,7 @@ fun AbxyDiamondCluster(pressedButtons: Set<String>) {
         AbxyButton(
             letter = "X",
             subSymbol = "■",
-            activeColor = Color(0xFF00F0FF),
+            activeColor = NeonCyan,
             isPressed = isX,
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -1011,7 +1011,7 @@ fun AbxyButton(
         label = "abxyBg"
     )
     val textColor by animateColorAsState(
-        targetValue = if (isPressed) Color.Black else activeColor,
+        targetValue = if (isPressed) DarkBackground else activeColor,
         animationSpec = tween(100),
         label = "abxyText"
     )
@@ -1138,7 +1138,7 @@ fun DriftResultCard(title: String, driftPct: Float, recommendedDeadzone: Float, 
             val statusColor = when {
                 driftPct < 4f -> NeonGreen
                 driftPct < 9f -> NeonCyan
-                driftPct < 15f -> Color(0xFFFFAA00)
+                driftPct < 15f -> NeonOrange
                 else -> NeonPink
             }
             val statusLabel = when {
@@ -1173,10 +1173,10 @@ fun CircularityRadar(title: String, points: List<Offset>, currentPos: Offset, er
                 val maxRadius = size.width / 2 - 12.dp.toPx()
 
                 // Theoretical outer circle
-                drawCircle(Color(0x3300F0FF), radius = maxRadius, center = center, style = Stroke(2f))
+                drawCircle(NeonCyan.copy(alpha = 0.2f), radius = maxRadius, center = center, style = Stroke(2f))
 
                 // Inner deadzone circle
-                drawCircle(Color(0x33FF0055), radius = maxRadius * 0.10f, center = center, style = Stroke(2f))
+                drawCircle(NeonPink.copy(alpha = 0.2f), radius = maxRadius * 0.10f, center = center, style = Stroke(2f))
 
                 // Points cloud
                 for (p in points) {
@@ -1188,10 +1188,10 @@ fun CircularityRadar(title: String, points: List<Offset>, currentPos: Offset, er
                 // Live position
                 val liveX = center.x + (currentPos.x * maxRadius)
                 val liveY = center.y + (currentPos.y * maxRadius)
-                drawCircle(Color.White, radius = 8f, center = Offset(liveX, liveY))
+                drawCircle(TextPrimary, radius = 8f, center = Offset(liveX, liveY))
             }
         }
-        val errColor = if (errorPct < 8f) NeonGreen else if (errorPct < 14f) Color(0xFFFFAA00) else NeonPink
+        val errColor = if (errorPct < 8f) NeonGreen else if (errorPct < 14f) NeonOrange else NeonPink
         Text(
             text = if (points.isEmpty()) stringResource(R.string.waiting_status) else stringResource(R.string.error_and_reach, errorPct, maxReachPct),
             color = errColor,
@@ -1222,10 +1222,10 @@ fun StickVisualizer(title: String, x: Float, y: Float, deadzone: Float = 0.08f, 
                 drawLine(DarkCardBorder, Offset(0f, center.y), Offset(size.width, center.y), 2f)
 
                 // Outer reach ring (Cyan)
-                drawCircle(Color(0x3300F0FF), radius = maxRadius * outerDeadzone, center = center, style = Stroke(2f))
+                drawCircle(NeonCyan.copy(alpha = 0.2f), radius = maxRadius * outerDeadzone, center = center, style = Stroke(2f))
 
                 // Deadzone ring (Red)
-                drawCircle(Color(0x55FF0055), radius = maxRadius * deadzone, center = center)
+                drawCircle(NeonPink.copy(alpha = 0.33f), radius = maxRadius * deadzone, center = center)
                 drawCircle(NeonPink, radius = maxRadius * deadzone, center = center, style = Stroke(2f))
 
                 // Stick dot position
@@ -1274,7 +1274,7 @@ fun PollingRateDiagnosticView(
     val connQualityColor = when {
         pollingHz >= 400f || peakHz >= 450f -> NeonCyan
         pollingHz >= 200f || peakHz >= 220f -> NeonGreen
-        pollingHz >= 90f || peakHz >= 100f -> Color(0xFFFFAA00)
+        pollingHz >= 90f || peakHz >= 100f -> NeonOrange
         pollingHz > 0f -> NeonPink
         else -> TextSecondary
     }
@@ -1497,7 +1497,7 @@ fun PollingRateDiagnosticView(
                         for (lvl in gridLevels) {
                             val y = h - (lvl / maxDisplayHz * h)
                             drawLine(
-                                color = Color(0x22FFFFFF),
+                                color = TextPrimary.copy(alpha = 0.13f),
                                 start = Offset(0f, y),
                                 end = Offset(w, y),
                                 strokeWidth = 1f

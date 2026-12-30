@@ -484,4 +484,8 @@
     <string name="moba_section_desc">Buttons with the Aim role (set in the HUD editor): hold to press the game aim joystick, move the right stick to aim, release to fire.</string>
     <string name="moba_aim_radius_label">Aim range (drag distance)</string>
     <string name="moba_aim_deadzone_label">Right stick deadzone</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_system">Same as phone</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>
