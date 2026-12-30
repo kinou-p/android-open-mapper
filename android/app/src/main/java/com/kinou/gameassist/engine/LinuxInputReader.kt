@@ -32,7 +32,156 @@ class LinuxInputReader(
         private const val ABS_GAS = 0x09
         private const val ABS_BRAKE = 0x0a
 
+        private val VENDOR_REGEX = Regex("""(?:Vendor=|\bvendor\s+)([0-9a-fA-F]{4})""")
+
         private val ABS_CODE_REGEX = Regex("""\b([0-9a-fA-F]{4})\s*:\s*value""")
+        private val KEY_CODE_REGEX = Regex("""\b([0-9a-fA-F]{4})\b""")
+        private val NEXT_EVENT_TYPE = Regex("""[A-Z]+ \(00[0-9a-fA-F]{2}\):|input props""")
+
+        private val PROC_KEY_BITMASK = Regex("""B: KEY=([0-9a-fA-F ]+)""")
+
+        /** Where Android looks for a device's key layout file, in its order. */
+        private val KEYLAYOUT_DIRS = listOf(
+            "/product/usr/keylayout", "/system_ext/usr/keylayout", "/odm/usr/keylayout",
+            "/vendor/usr/keylayout", "/system/usr/keylayout", "/data/system/devices/keylayout"
+        )
+
+        /**
+         * A plain joystick's own Android key layout file (e.g. Vendor_0079_Product_0011.kl), or null when
+         * Android uses Generic.kl for it, whose numbering [GamepadKeys.JOYSTICK_BUTTONS] follows. The
+         * shell cannot read the device ids in sysfs, so they come from `getevent -i`.
+         */
+        private fun readDeviceKeyLayout(nodePath: String): String? {
+            val ids = runShell(arrayOf("getevent", "-i", nodePath))?.let(::parseDeviceIds) ?: return null
+            val paths = keyLayoutCandidates(ids)
+            val script = "for f in ${paths.joinToString(" ")}; do [ -f \$f ] && { cat \$f; exit 0; }; done"
+            return runShell(arrayOf("sh", "-c", script))?.takeIf { it.isNotBlank() }
+        }
+
+        private fun runShell(cmd: Array<String>): String? {
+            val proc = spawnShizukuProcess(cmd) ?: return null
+            return try {
+                readProcessWithTimeout(proc)
+            } finally {
+                closeProcessQuietly(proc)
+            }
+        }
+
+        private val DEVICE_ID_REGEX = Regex("""^\s*(vendor|product|version)\s+([0-9a-fA-F]{4})\s*$""", RegexOption.MULTILINE)
+
+        private val DEVICE_NAME_REGEX = Regex("""^\s*name:\s*"(.*)"\s*$""", RegexOption.MULTILINE)
+        private val NOT_IN_FILE_NAME = Regex("""[^A-Za-z0-9_.-]""")
+
+        /** A device as `getevent -i` describes it, ids as lowercase hex like Android's file names. */
+        internal data class DeviceIds(val vendor: String, val product: String, val version: String, val name: String)
+
+        internal fun parseDeviceIds(text: String): DeviceIds? {
+            val ids = DEVICE_ID_REGEX.findAll(text).associate { it.groupValues[1] to it.groupValues[2].lowercase() }
+            val name = DEVICE_NAME_REGEX.find(text)?.groupValues?.get(1).orEmpty()
+            return DeviceIds(ids["vendor"] ?: return null, ids["product"] ?: return null, ids["version"] ?: "0000", name)
+        }
+
+        /**
+         * The key layout files Android tries for a device, in its order (InputDevice.cpp): with the version
+         * (unless 0), then without, when the ids are known; then the device name, with every character
+         * other than a letter, digit, '-', '_' or '.' turned into '_'. Quoted for the shell.
+         */
+        internal fun keyLayoutCandidates(ids: DeviceIds): List<String> {
+            val hasIds = ids.vendor != "0000" && ids.product != "0000"
+            val names = listOfNotNull(
+                "Vendor_${ids.vendor}_Product_${ids.product}_Version_${ids.version}".takeIf { hasIds && ids.version != "0000" },
+                "Vendor_${ids.vendor}_Product_${ids.product}".takeIf { hasIds },
+                ids.name.replace(NOT_IN_FILE_NAME, "_").takeIf { it.isNotEmpty() }
+            )
+            return names.flatMap { name -> KEYLAYOUT_DIRS.map { "'$it/$name.kl'" } }
+        }
+
+        /** A plain joystick that has its own key layout file names its buttons (and maybe its D-pad axes) from it. */
+        private fun withDeviceKeyLayout(info: GamepadNodeInfo): GamepadNodeInfo {
+            val layout = try {
+                readDeviceKeyLayout(info.nodePath)?.let(::parseKeyLayout)
+            } catch (_: Exception) {
+                null
+            } ?: return info
+            return info.copy(keyNames = keyNamesFrom(layout, info.keyCodes), hatAxes = hatAxesFrom(layout))
+        }
+
+        /** The `key` and `axis` lines of an Android key layout file: `key 288 BUTTON_X`, `axis 0x00 HAT_X`. */
+        internal class KeyLayout(val keys: Map<Int, String>, val axes: Map<Int, LayoutAxis>)
+
+        /** One `axis` line: `axis 0x01 HAT_Y`, or `axis 0x01 invert HAT_Y`. */
+        internal data class LayoutAxis(val name: String, val inverted: Boolean = false)
+
+        internal fun parseKeyLayout(text: String): KeyLayout {
+            fun code(s: String) = if (s.startsWith("0x")) s.substring(2).toIntOrNull(16) else s.toIntOrNull()
+            val keys = mutableMapOf<Int, String>()
+            val axes = mutableMapOf<Int, LayoutAxis>()
+            text.lineSequence().map { it.substringBefore('#').trim().split(Regex("""\s+""")) }.forEach { t ->
+                when {
+                    // `key usage 0x0c0067 ...` (HID usages) are not scan codes; `axis 0x05 split ...` is not handled
+                    t.size >= 3 && t[0] == "key" && t[1] != "usage" -> code(t[1])?.let { keys[it] = t[2] }
+                    t.size == 3 && t[0] == "axis" -> code(t[1])?.let { axes[it] = LayoutAxis(t[2]) }
+                    t.size == 4 && t[0] == "axis" && t[2] == "invert" -> code(t[1])?.let { axes[it] = LayoutAxis(t[3], inverted = true) }
+                }
+            }
+            return KeyLayout(keys, axes)
+        }
+
+        /**
+         * Button names for the scan codes of [layout], the same Android key events give: a pad whose
+         * buttons include none labelled BUTTON_A is a plain joystick for both (see [GamepadKeys.isPlainJoystick]).
+         * Null when it names none of the node's scan codes (e.g. only `key usage` lines): the default names stay.
+         */
+        internal fun keyNamesFrom(layout: KeyLayout, nodeKeyCodes: Set<Int>): Map<Int, String>? {
+            val plain = layout.keys.none { (code, label) -> label == "BUTTON_A" && code in nodeKeyCodes }
+            return layout.keys.mapNotNull { (code, label) -> GamepadKeys.labelToButtonName(label, plain)?.let { code to it } }.toMap()
+                .takeIf { names -> names.keys.any { it in nodeKeyCodes } }
+        }
+
+        /** Axes the layout turns into a D-pad, e.g. a SNES-style pad whose D-pad is ABS_X / ABS_Y. */
+        internal fun hatAxesFrom(layout: KeyLayout): Map<Int, LayoutAxis> =
+            layout.axes.filterValues { it.name == "HAT_X" || it.name == "HAT_Y" }
+
+        /**
+         * -1, 0 or 1 for a D-pad axis, from its own reported range (a real hat is -1..1, a stick-axis
+         * D-pad 0..255): the node-wide stick range would misread one or the other.
+         */
+        internal fun hatDirection(rawValue: Long, range: LongRange?, fallback: StickRangeMode, inverted: Boolean): Long {
+            val v = if (range != null && range.last > range.first) {
+                val center = (range.first + range.last) / 2.0
+                ((rawValue - center) / ((range.last - range.first) / 2.0)).toFloat()
+            } else {
+                BinaryInputParser.normalizeStick(rawValue, fallback)
+            }
+            val direction = if (v < -0.5f) -1L else if (v > 0.5f) 1L else 0L
+            return if (inverted) -direction else direction
+        }
+
+        /**
+         * KEY codes of one device: listed by `getevent -p` (`KEY (0001): 0120  0121  0122`), or the
+         * `B: KEY=fff00000000 0 0 0 0` bitmask of `/proc/bus/input/devices`, written in kernel
+         * longs of [kernelWordBits] bits, highest first.
+         */
+        internal fun parseKeyCodes(block: String, kernelWordBits: Int = 64): Set<Int> {
+            val keySection = block.substringAfter("KEY (0001):", missingDelimiterValue = "")
+            if (keySection.isNotEmpty()) {
+                return KEY_CODE_REGEX.findAll(keySection.split(NEXT_EVENT_TYPE)[0]).mapNotNull { it.groupValues[1].toIntOrNull(16) }.toSet()
+            }
+            val words = PROC_KEY_BITMASK.find(block)?.groupValues?.get(1)?.trim()?.split(' ') ?: return emptySet()
+            return words.reversed().flatMapIndexed { i, word ->
+                val bits = word.toULongOrNull(16) ?: 0uL
+                (0 until kernelWordBits).filter { (bits shr it) and 1uL == 1uL }.map { i * kernelWordBits + it }
+            }.toSet()
+        }
+
+        internal fun isKernel64Bit(): Boolean {
+            return try {
+                val arch = System.getProperty("os.arch") ?: ""
+                arch.contains("64") || android.os.Process.is64Bit()
+            } catch (e: Exception) {
+                true
+            }
+        }
 
         /**
          * ABS axis codes listed by `getevent -p` for one device, e.g. `0005  : value 128, min 0, max 255`.
@@ -130,7 +279,7 @@ class LinuxInputReader(
                     else if (rawValue > 255L) rawValue > 8000L
                     else rawValue > 60L
                 }
-                ControllerLayoutType.GENERIC_BLUETOOTH, ControllerLayoutType.GENERIC_USB -> {
+                ControllerLayoutType.GENERIC_BLUETOOTH, ControllerLayoutType.GENERIC_USB, ControllerLayoutType.PLAIN_JOYSTICK -> {
                     when {
                         rawValue < 0L -> (rawValue + 32768L) > 8000L
                         rawValue > 32767L -> rawValue > 16000L
@@ -210,6 +359,15 @@ class LinuxInputReader(
                     0x0005 -> AxisTarget.RIGHT_Y
                     0x000a, 0x0003 -> AxisTarget.TRIGGER_L2
                     0x0009, 0x0004 -> AxisTarget.TRIGGER_R2
+                    0x0010 -> AxisTarget.HAT_X
+                    0x0011 -> AxisTarget.HAT_Y
+                    else -> AxisTarget.NONE
+                }
+                ControllerLayoutType.PLAIN_JOYSTICK -> when (code) {
+                    0x0000 -> AxisTarget.LEFT_X
+                    0x0001 -> AxisTarget.LEFT_Y
+                    0x0005 -> AxisTarget.RIGHT_X
+                    0x0002 -> AxisTarget.RIGHT_Y
                     0x0010 -> AxisTarget.HAT_X
                     0x0011 -> AxisTarget.HAT_Y
                     else -> AxisTarget.NONE
@@ -333,9 +491,11 @@ class LinuxInputReader(
             try {
                 var content: String? = null
 
-                // 1. Primary: Use `getevent -p` (UID 2000 ADB via Shizuku) which works reliably on all Android versions
+                // 1. Primary: Use `getevent -p` (UID 2000 ADB via Shizuku) which works reliably on all Android versions.
+                // `-i` adds bus, vendor and location: PS5 controller mode needs the vendor (a real
+                // PlayStation pad is left alone) and the location (its own virtual DualSense is skipped).
                 try {
-                    val proc = spawnShizukuProcess(arrayOf("getevent", "-p"))
+                    val proc = spawnShizukuProcess(arrayOf("getevent", "-pi"))
                     if (proc != null) {
                         try {
                             content = readProcessWithTimeout(proc)
@@ -374,8 +534,9 @@ class LinuxInputReader(
                         content.split("\n\n")
                     }
 
+                    val kernelWordBits = if (isKernel64Bit()) 64 else 32
                     for (block in blocks) {
-                        val info = parseGamepadNodeInfo(block)
+                        val info = parseGamepadNodeInfo(block, kernelWordBits)?.let { if (it.plainJoystick) withDeviceKeyLayout(it) else it }
                         if (info != null && seenPaths.add(info.nodePath)) {
                             nodes.add(info)
                         }
@@ -387,7 +548,20 @@ class LinuxInputReader(
             return nodes
         }
 
-        internal fun parseGamepadNodeInfo(block: String): GamepadNodeInfo? {
+        /**
+         * The device info lines `getevent -pi` adds to `getevent -p` (bus, vendor, product, version,
+         * location, id). Dropped before the name heuristics below, which were tuned on `-p`: every
+         * `uinput` device has "uinput" in its location, which would hide the test pads and any
+         * remapper's virtual pad.
+         */
+        private val GETEVENT_INFO_LINE = Regex("""^\s*(bus:|vendor\s|product\s|version[\s:]|location:|id:).*$""")
+
+        internal fun parseGamepadNodeInfo(fullBlock: String, kernelWordBits: Int = 64): GamepadNodeInfo? {
+            // OpenMapper's own virtual DualSense (PS5 controller mode): never read it back
+            if (DualSenseMapping.PORT in fullBlock) return null
+            val vendorId = VENDOR_REGEX.find(fullBlock)?.groupValues?.get(1)?.toIntOrNull(16)
+            val block = fullBlock.lines().filterNot { GETEVENT_INFO_LINE.matches(it) }.joinToString("\n")
+
             val isVirtualOrInternal = block.contains("uinput", ignoreCase = true) ||
                                       block.contains("xiaomi", ignoreCase = true) ||
                                       block.contains("touchscreen", ignoreCase = true) ||
@@ -410,7 +584,13 @@ class LinuxInputReader(
 
             if (isVirtualOrInternal) return null
 
-            val isGamepad = block.contains("gamepad", ignoreCase = true) ||
+            // Cheap no-brand USB pads are plain HID joysticks: buttons from BTN_TRIGGER (0x120) instead of
+            // BTN_SOUTH (0x130), and the right stick on ABS_RZ (X) / ABS_Z (Y), see PLAIN_JOYSTICK (issue #54)
+            val keyCodes = parseKeyCodes(block, kernelWordBits)
+            val isPlainJoystick = keyCodes.any { it in 0x120..0x12f } && keyCodes.none { it in 0x130..0x13e }
+
+            val isGamepad = isPlainJoystick ||
+                            block.contains("gamepad", ignoreCase = true) ||
                             block.contains("controller", ignoreCase = true) ||
                             block.contains("joystick", ignoreCase = true) ||
                             block.contains("joypad", ignoreCase = true) ||
@@ -505,6 +685,7 @@ class LinuxInputReader(
                 isSwitch -> ControllerLayoutType.NINTENDO_SWITCH
                 isXbox && isBluetooth -> ControllerLayoutType.XBOX_BLUETOOTH
                 isXbox && !isBluetooth -> ControllerLayoutType.XBOX_WIRED_USB
+                isPlainJoystick -> ControllerLayoutType.PLAIN_JOYSTICK
                 isBluetooth -> ControllerLayoutType.GENERIC_BLUETOOTH
                 // GENERIC_BLUETOOTH already maps ABS_Z / ABS_RZ to the right stick and GAS / BRAKE to the triggers
                 hasRightStickOnZRz -> ControllerLayoutType.GENERIC_BLUETOOTH
@@ -519,7 +700,7 @@ class LinuxInputReader(
                 ControllerLayoutType.XBOX_BLUETOOTH -> StickRangeMode.UNSIGNED_16BIT
                 ControllerLayoutType.XBOX_WIRED_USB -> StickRangeMode.UNSIGNED_16BIT
                 ControllerLayoutType.GENERIC_BLUETOOTH -> StickRangeMode.UNSIGNED_16BIT
-                ControllerLayoutType.GENERIC_USB -> StickRangeMode.AUTO
+                ControllerLayoutType.GENERIC_USB, ControllerLayoutType.PLAIN_JOYSTICK -> StickRangeMode.AUTO
             }
 
             return GamepadNodeInfo(
@@ -529,7 +710,10 @@ class LinuxInputReader(
                 stickRange = stickRange,
                 isBluetooth = isBluetooth,
                 absAxes = parseAbsAxisLines(block),
-                absRanges = parseAbsRanges(block)
+                absRanges = parseAbsRanges(block),
+                keyCodes = keyCodes,
+                plainJoystick = isPlainJoystick,
+                vendorId = vendorId
             )
         }
     }
@@ -570,6 +754,9 @@ class LinuxInputReader(
     /** Non-null: read the controllers exclusively (hidden from the game) with this APK's reader. */
     @Volatile var exclusiveApkPath: String? = null
 
+    /** PS5 controller mode: PlayStation pads are not read at all (see [DualSenseMapping.passesThrough]). */
+    @Volatile var passThroughSonyPads = false
+
     /** Bumped by [stop]: node readers started before it know they are stale. */
     @Volatile private var generation = 0
 
@@ -608,7 +795,14 @@ class LinuxInputReader(
                     if (readerJob === currentJob) isStartingOrRunning.set(false)
                     return@launch
                 }
-                val gamepadNodes = findGamepadEventNodes()
+                val allNodes = findGamepadEventNodes()
+                // PS5 controller mode: a real PlayStation pad is left alone, Android and the game get it directly
+                val gamepadNodes = allNodes.filterNot { DualSenseMapping.passesThrough(it.vendorId, passThroughSonyPads) }
+                if (allNodes.isNotEmpty() && gamepadNodes.isEmpty()) {
+                    // Only passed-through pads: no fallback to `getevent -q`, which would read them
+                    // anyway. Nothing to read; the next hotplug restarts the reader.
+                    return@launch
+                }
                 if (!isRunning) {
                     if (readerJob === currentJob) isStartingOrRunning.set(false)
                     return@launch
@@ -870,7 +1064,8 @@ class LinuxInputReader(
         when (event.type) {
             // EV_KEY (0x0001): Buttons
             BinaryInputParser.EV_KEY -> {
-                val btnName = BinaryInputParser.evKeyToButtonName(event.code, nodeInfo.layoutType) ?: return
+                val btnName = (if (nodeInfo.keyNames != null) nodeInfo.keyNames[event.code]
+                               else BinaryInputParser.evKeyToButtonName(event.code, nodeInfo.layoutType)) ?: return
                 if (event.value == 1L) {
                     engine.onRawButtonDown(btnName)
                 } else if (event.value == 0L) {
@@ -892,6 +1087,13 @@ class LinuxInputReader(
             } else if (rawValue < 0L) {
                 nodeInfo.stickRange = StickRangeMode.SIGNED_16BIT
             }
+        }
+
+        nodeInfo.hatAxes[code]?.let { hat ->
+            // An axis its key layout calls HAT_X / HAT_Y (e.g. a D-pad on ABS_X / ABS_Y)
+            val direction = LinuxInputReader.hatDirection(rawValue, nodeInfo.absRanges[code], nodeInfo.stickRange, hat.inverted)
+            if (hat.name == "HAT_X") handleHatX(direction) else handleHatY(direction)
+            return
         }
 
         when (LinuxInputReader.axisTarget(nodeInfo.layoutType, code)) {
@@ -954,15 +1156,6 @@ class LinuxInputReader(
             else engine.onRawButtonUp("DPAD_DOWN")
         }
     }
-
-    private fun isKernel64Bit(): Boolean {
-        return try {
-            val arch = System.getProperty("os.arch") ?: ""
-            arch.contains("64") || android.os.Process.is64Bit()
-        } catch (e: Exception) {
-            true
-        }
-    }
 }
 
 /** The logical destination of one raw `ABS_*` code under a given [ControllerLayoutType]. */
@@ -970,7 +1163,7 @@ internal enum class AxisTarget {
     LEFT_X, LEFT_Y, RIGHT_X, RIGHT_Y, TRIGGER_L2, TRIGGER_R2, HAT_X, HAT_Y, NONE
 }
 
-data class GamepadNodeInfo(
+internal data class GamepadNodeInfo(
     val nodePath: String,
     val name: String,
     val layoutType: ControllerLayoutType,
@@ -979,5 +1172,15 @@ data class GamepadNodeInfo(
     /** Raw `ABS (0003)` lines of the node's `getevent -p` block, for the bug report. */
     val absAxes: List<String> = emptyList(),
     /** Min..max of each `ABS_*` code, when `getevent -p` gave them. */
-    val absRanges: Map<Int, LongRange> = emptyMap()
+    val absRanges: Map<Int, LongRange> = emptyMap(),
+    /** `KEY (0001)` codes of the node, for the bug report. */
+    val keyCodes: Set<Int> = emptySet(),
+    /** Buttons from BTN_TRIGGER (cheap no-brand USB pad), see [LinuxInputReader.parseGamepadNodeInfo]. */
+    val plainJoystick: Boolean = false,
+    /** Button name of each scan code, from the pad's own Android key layout file; null without one. */
+    val keyNames: Map<Int, String>? = null,
+    /** Axes that key layout turns into the D-pad. */
+    val hatAxes: Map<Int, LinuxInputReader.Companion.LayoutAxis> = emptyMap(),
+    /** USB vendor id (`vendor    054c` in `getevent -p`, `Vendor=054c` in /proc), when given. */
+    val vendorId: Int? = null
 )

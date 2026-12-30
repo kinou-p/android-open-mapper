@@ -56,7 +56,9 @@ object DiagnosticsReporter {
                     name = device.name,
                     connection = if (device.isBluetooth) "Bluetooth" else "USB-C OTG",
                     batteryPercent = device.batteryPercent,
-                    axes = readAndroidAxes(device.id)
+                    axes = readAndroidAxes(device.id),
+                    vendorId = runCatching { InputDevice.getDevice(device.id)?.vendorId }.getOrNull() ?: 0,
+                    productId = runCatching { InputDevice.getDevice(device.id)?.productId }.getOrNull() ?: 0
                 )
             },
             profileName = activeProfile?.name,
@@ -98,7 +100,8 @@ object DiagnosticsReporter {
                     name = node.name,
                     layout = node.layoutType.name,
                     stickRange = node.stickRange.name,
-                    axes = node.absAxes
+                    axes = node.absAxes,
+                    keys = node.keyCodes.sorted()
                 )
             }
             // No reason on success, even when empty: "empty" means no controller node matched, which

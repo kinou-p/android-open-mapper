@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.*
 import android.os.Build
 import android.view.HapticFeedbackConstants
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -15,11 +16,15 @@ import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.CameraConfig
 import com.kinou.gameassist.data.model.CameraMode
 import com.kinou.gameassist.data.model.ButtonConfig
+import com.kinou.gameassist.data.model.ButtonHaptic
 import com.kinou.gameassist.data.model.ButtonMode
+import com.kinou.gameassist.engine.GamepadKeys
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.GameProfile
+import com.kinou.gameassist.data.model.MovementMode
 import com.kinou.gameassist.data.repository.ScreenshotManager
 import com.kinou.gameassist.engine.ButtonProcessor
+import com.kinou.gameassist.engine.MovementProcessor
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -72,6 +77,7 @@ class HudEditorOverlayView(
     private var openMenu = EditorMenu.NONE
     private val menuPanelRect = RectF()
     internal val menuRowRects = ArrayList<RectF>(8) // internal: read by the e2e tests
+    internal val menuRowLabels = ArrayList<String>(8) // internal: read by the e2e tests
 
     // Opacity & Details Bar
     private val opacitySteps = floatArrayOf(0.40f, 0.65f, 0.15f, 0.0f)
@@ -81,11 +87,13 @@ class HudEditorOverlayView(
         get() = opacitySteps[opacityIndex]
 
     // Gamepad Live State
-    private val activeGamepadKeys = mutableSetOf<String>()
+    internal val activeGamepadKeys = mutableSetOf<String>()
     // Touches appuyées pendant l'apprentissage (combo : "BUTTON_R1+BUTTON_X")
     private val learnChord = mutableListOf<String>()
-    private var liveLsX = 0f
-    private var liveLsY = 0f
+    internal var liveLsX = 0f
+        private set
+    internal var liveLsY = 0f
+        private set
     private var liveRsX = 0f
     private var liveRsY = 0f
 
@@ -406,14 +414,19 @@ class HudEditorOverlayView(
     private val btnSizeIncRect = RectF()
     private val btnSizeDecRect = RectF()
     internal val btnRoleRect = RectF() // internal: read by the e2e tests
-    private val btnModeRect = RectF()
+    internal val btnModeRect = RectF() // internal: read by the e2e tests
     private val btnJitterRect = RectF()
+    internal val btnHapticRect = RectF() // internal: read by the e2e tests
     private val btnCamRecoilSpdRect = RectF()
 
     /** Hauteur courante de la barre du bas : elle se replie aussi sur plusieurs rangées. */
     private var bottomBarHeight = 0f
     private val btnAssignRect = RectF()
     private val btnJoyStrafeRect = RectF()
+    internal val btnJoyDragRect = RectF() // internal: read by the e2e tests
+    internal val btnDragSpeedIncRect = RectF()
+    private val btnDragSpeedDecRect = RectF()
+    private val btnDragSpeedSpdRect = RectF()
     private val btnCamRecoilRect = RectF()
     private val btnCamRecoilIncRect = RectF()
     private val btnCamRecoilDecRect = RectF()
@@ -924,6 +937,25 @@ class HudEditorOverlayView(
                 btnJitterRect.setEmpty()
             }
 
+            val vibrates = btn.haptic != ButtonHaptic.OFF
+            val vibrateLabel = context.getString(
+                when (btn.haptic) {
+                    ButtonHaptic.ON -> R.string.overlay_vibrate_on
+                    ButtonHaptic.TAPS -> R.string.overlay_vibrate_taps
+                    ButtonHaptic.OFF -> R.string.overlay_vibrate_off
+                }
+            )
+            uiBtnTextPaint.textSize = 12.5f * density
+            buttons += spec(
+                vibrateLabel,
+                max(96f * density, uiBtnTextPaint.measureText(vibrateLabel) + 20f * density),
+                12.5f * density,
+                if (vibrates) 0xFF243040.toInt() else 0xFF141A22.toInt(),
+                if (vibrates) Color.WHITE else 0xFF8899AA.toInt(),
+                0xFF00F0FF.toInt(),
+                btnHapticRect
+            )
+
             buttons += spec(
                 if (isLearning) context.getString(R.string.overlay_assign_learning) else context.getString(R.string.overlay_assign),
                 96f * density, 13.5f * density,
@@ -933,10 +965,12 @@ class HudEditorOverlayView(
                 btnAssignRect
             )
             btnJoyStrafeRect.setEmpty()
+            clearDragButtons()
         } else if (isJoystickSelected) {
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
+            btnHapticRect.setEmpty()
             btnAssignRect.setEmpty()
             btnCamRecoilRect.setEmpty()
             btnCamRecoilIncRect.setEmpty()
@@ -955,12 +989,38 @@ class HudEditorOverlayView(
                 if (strafeActive) 0xFF00FF66.toInt() else 0xFF00F0FF.toInt(),
                 btnJoyStrafeRect
             )
+
+            // Drag anywhere (shmups, issue #64): the finger stays down and the stick drags it
+            val drag = profile.joystick.mode == MovementMode.DRAG
+            val dragLabel = context.getString(if (drag) R.string.overlay_drag_on else R.string.overlay_drag_off)
+            buttons += spec(
+                dragLabel,
+                max(100f * density, uiBtnTextPaint.measureText(dragLabel) + 20f * density),
+                strafeTextSize,
+                if (drag) 0xFF00FF66.toInt() else 0xFF243040.toInt(),
+                if (drag) Color.BLACK else Color.WHITE,
+                if (drag) 0xFF00FF66.toInt() else 0xFF00F0FF.toInt(),
+                btnJoyDragRect
+            )
+            if (drag) {
+                val spdText = String.format(java.util.Locale.US, "%.2fx", profile.joystick.dragSpeed)
+                buttons += spec("➕", sizeW, 16f * density, 0xFF243040.toInt(), 0xFF00FF66.toInt(), null, btnDragSpeedIncRect, keepWithNext = true)
+                buttons += spec("➖", sizeW, 16f * density, 0xFF243040.toInt(), 0xFF00FF66.toInt(), null, btnDragSpeedDecRect, keepWithNext = true)
+                buttons += spec(
+                    spdText, 48f * density, 12f * density,
+                    0xFF141A22.toInt(), 0xFF00FF66.toInt(), 0xFF00FF66.toInt(), btnDragSpeedSpdRect
+                )
+            } else {
+                clearDragButtons()
+            }
         } else if (isCameraSelected) {
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
+            btnHapticRect.setEmpty()
             btnAssignRect.setEmpty()
             btnJoyStrafeRect.setEmpty()
+            clearDragButtons()
 
             val recoilActive = profile.camera.antiRecoilEnabled
             val recoilLabel = if (recoilActive) context.getString(R.string.overlay_recoil_on) else context.getString(R.string.overlay_recoil_off)
@@ -993,8 +1053,10 @@ class HudEditorOverlayView(
             btnRoleRect.setEmpty()
             btnModeRect.setEmpty()
             btnJitterRect.setEmpty()
+            btnHapticRect.setEmpty()
             btnAssignRect.setEmpty()
             btnJoyStrafeRect.setEmpty()
+            clearDragButtons()
             btnCamRecoilRect.setEmpty()
             btnCamRecoilIncRect.setEmpty()
             btnCamRecoilDecRect.setEmpty()
@@ -1078,6 +1140,22 @@ class HudEditorOverlayView(
         ButtonMode.RAPID_FIRE -> context.getString(R.string.overlay_mode_rapid_badge)
     }
 
+    /** The Mode menu says what each mode does: a Tap button lifts its finger at once, even when held. */
+    private fun modeMenuLabelFor(mode: ButtonMode): String = context.getString(
+        when (mode) {
+            ButtonMode.HOLD -> R.string.overlay_mode_hold_menu
+            ButtonMode.TAP -> R.string.overlay_mode_tap_menu
+            ButtonMode.RAPID_FIRE -> R.string.overlay_mode_rapid_menu
+        }
+    )
+
+    private fun clearDragButtons() {
+        btnJoyDragRect.setEmpty()
+        btnDragSpeedIncRect.setEmpty()
+        btnDragSpeedDecRect.setEmpty()
+        btnDragSpeedSpdRect.setEmpty()
+    }
+
     private fun modeColorFor(mode: ButtonMode): Int = when (mode) {
         ButtonMode.HOLD -> 0xFF00F0FF.toInt()
         ButtonMode.TAP -> 0xFFFFAA00.toInt()
@@ -1140,7 +1218,7 @@ class HudEditorOverlayView(
                 Triple(roleLabelFor(it), roleColorFor(it), roleTextColorFor(it))
             }
             EditorMenu.MODE -> ButtonConfig.modesForRole(btn.role).map {
-                Triple(modeLabelFor(it), modeColorFor(it), modeTextColorFor(it))
+                Triple(modeMenuLabelFor(it), modeColorFor(it), modeTextColorFor(it))
             }
             EditorMenu.NONE -> return
         }
@@ -1177,9 +1255,14 @@ class HudEditorOverlayView(
         canvas.drawRoundRect(menuPanelRect, 12f * density, 12f * density, menuPanelStrokePaint)
 
         menuRowRects.clear()
+        menuRowLabels.clear()
         val currentRole = btn.role
         val currentModes = ButtonConfig.modesForRole(btn.role)
         menuTextPaint.textSize = (rowHeight * 0.42f).coerceIn(12f * density, 17f * density)
+        // The Mode menu explains each mode: shrink the text until the longest row fits
+        val maxTextWidth = rowWidth - 24f * density
+        val widest = entries.maxOf { menuTextPaint.measureText(it.first) }
+        if (widest > maxTextWidth) menuTextPaint.textSize *= maxTextWidth / widest
         entries.forEachIndexed { index, entry ->
             val column = index / rowsPerColumn
             val rowInColumn = index % rowsPerColumn
@@ -1187,6 +1270,7 @@ class HudEditorOverlayView(
             val rowTop = panelTop + padding + rowInColumn * (rowHeight + gap)
             val row = RectF(rowLeft, rowTop, rowLeft + rowWidth, rowTop + rowHeight)
             menuRowRects.add(row)
+            menuRowLabels.add(entry.first)
 
             val isCurrent = if (openMenu == EditorMenu.ROLE) {
                 ButtonRole.entries[index] == currentRole
@@ -1306,7 +1390,8 @@ class HudEditorOverlayView(
                             x = 0.5f,
                             y = 0.5f,
                             radius = 0.045f,
-                            mode = ButtonMode.TAP
+                            // Hold: the finger follows the button, what most games expect
+                            mode = ButtonMode.HOLD
                         )
                         profile.buttons.add(newBtn)
                         selectedItem = newBtn
@@ -1412,6 +1497,19 @@ class HudEditorOverlayView(
                             return true
                         }
 
+                        // Vibration of this button (fire / reload rumble, firing rumble while held)
+                        if (btnHapticRect.contains(tx, ty)) {
+                            // ON -> short taps only -> OFF -> ON
+                            btn.haptic = when (btn.haptic) {
+                                ButtonHaptic.ON -> ButtonHaptic.TAPS
+                                ButtonHaptic.TAPS -> ButtonHaptic.OFF
+                                ButtonHaptic.OFF -> ButtonHaptic.ON
+                            }
+                            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            invalidate()
+                            return true
+                        }
+
                         // Assign Button
                         if (btnAssignRect.contains(tx, ty)) {
                             isLearning = !isLearning
@@ -1427,6 +1525,29 @@ class HudEditorOverlayView(
                         performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                         invalidate()
                         return true
+                    }
+
+                    // ✋ Drag anywhere toggle and its speed
+                    if (isJoystickSelected) {
+                        if (btnJoyDragRect.contains(tx, ty)) {
+                            val joy = profile.joystick
+                            joy.mode = if (joy.mode == MovementMode.DRAG) MovementMode.JOYSTICK else MovementMode.DRAG
+                            performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                            invalidate()
+                            return true
+                        }
+                        val step = when {
+                            btnDragSpeedIncRect.contains(tx, ty) -> MovementProcessor.DRAG_SPEED_STEP
+                            btnDragSpeedDecRect.contains(tx, ty) -> -MovementProcessor.DRAG_SPEED_STEP
+                            else -> 0f
+                        }
+                        if (step != 0f) {
+                            profile.joystick.dragSpeed = (profile.joystick.dragSpeed + step)
+                                .coerceIn(MovementProcessor.DRAG_SPEED_MIN, MovementProcessor.DRAG_SPEED_MAX)
+                            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            invalidate()
+                            return true
+                        }
                     }
 
                     // 🎯 Camera Recoil Toggle & Speed
@@ -1576,15 +1697,15 @@ class HudEditorOverlayView(
                     }
                     "CAMERA" -> {
                         val c = profile.camera
-                        val curW = c.rectX2 - c.rectX1
-                        val curH = c.rectY2 - c.rectY1
+                        val curW = EditorInput.clampZoneSize(c.rectX2 - c.rectX1)
+                        val curH = EditorInput.clampZoneSize(c.rectY2 - c.rectY1)
 
                         when (activeCamHandle) {
                             CamHandle.BODY -> if (RightStickCircle.shown(c)) {
                                 RightStickCircle.moveZoneTo(c, (tx - dragOffsetX) / w, (ty - dragOffsetY) / h, w, h)
                             } else {
-                                val newX1 = ((tx - dragOffsetX) / w).coerceIn(0.01f, 0.99f - curW)
-                                val newY1 = ((ty - dragOffsetY) / h).coerceIn(0.01f, 0.99f - curH)
+                                val newX1 = EditorInput.clampZoneStart((tx - dragOffsetX) / w, curW)
+                                val newY1 = EditorInput.clampZoneStart((ty - dragOffsetY) / h, curH)
                                 c.rectX1 = newX1
                                 c.rectY1 = newY1
                                 c.rectX2 = newX1 + curW
@@ -1644,10 +1765,10 @@ class HudEditorOverlayView(
             }
             "CAMERA" -> {
                 val c = profile.camera
-                val w = c.rectX2 - c.rectX1
-                val h = c.rectY2 - c.rectY1
-                c.rectX1 = (c.rectX1 + dx).coerceIn(0.01f, 0.99f - w)
-                c.rectY1 = (c.rectY1 + dy).coerceIn(0.01f, 0.99f - h)
+                val w = EditorInput.clampZoneSize(c.rectX2 - c.rectX1)
+                val h = EditorInput.clampZoneSize(c.rectY2 - c.rectY1)
+                c.rectX1 = EditorInput.clampZoneStart(c.rectX1 + dx, w)
+                c.rectY1 = EditorInput.clampZoneStart(c.rectY1 + dy, h)
                 c.rectX2 = c.rectX1 + w
                 c.rectY2 = c.rectY1 + h
             }
@@ -1686,29 +1807,8 @@ class HudEditorOverlayView(
         invalidate()
     }
 
-    private fun keyCodeToGamepadKey(keyCode: Int): String? = when (keyCode) {
-        KeyEvent.KEYCODE_BUTTON_A -> "BUTTON_A"
-        KeyEvent.KEYCODE_BUTTON_B -> "BUTTON_B"
-        KeyEvent.KEYCODE_BUTTON_X -> "BUTTON_X"
-        KeyEvent.KEYCODE_BUTTON_Y -> "BUTTON_Y"
-        KeyEvent.KEYCODE_BUTTON_L1 -> "BUTTON_L1"
-        KeyEvent.KEYCODE_BUTTON_R1 -> "BUTTON_R1"
-        KeyEvent.KEYCODE_BUTTON_L2 -> "BUTTON_L2"
-        KeyEvent.KEYCODE_BUTTON_R2 -> "BUTTON_R2"
-        KeyEvent.KEYCODE_BUTTON_THUMBL -> "BUTTON_THUMBL"
-        KeyEvent.KEYCODE_BUTTON_THUMBR -> "BUTTON_THUMBR"
-        KeyEvent.KEYCODE_BUTTON_START -> "BUTTON_START"
-        KeyEvent.KEYCODE_BUTTON_SELECT -> "BUTTON_SELECT"
-        KeyEvent.KEYCODE_DPAD_UP -> "DPAD_UP"
-        KeyEvent.KEYCODE_DPAD_DOWN -> "DPAD_DOWN"
-        KeyEvent.KEYCODE_DPAD_LEFT -> "DPAD_LEFT"
-        KeyEvent.KEYCODE_DPAD_RIGHT -> "DPAD_RIGHT"
-        KeyEvent.KEYCODE_BUTTON_1, KeyEvent.KEYCODE_BUTTON_5, KeyEvent.KEYCODE_BUTTON_C -> "BUTTON_PADDLE1"
-        KeyEvent.KEYCODE_BUTTON_2, KeyEvent.KEYCODE_BUTTON_6, KeyEvent.KEYCODE_BUTTON_Z -> "BUTTON_PADDLE2"
-        KeyEvent.KEYCODE_BUTTON_3, KeyEvent.KEYCODE_BUTTON_7 -> "BUTTON_PADDLE3"
-        KeyEvent.KEYCODE_BUTTON_4, KeyEvent.KEYCODE_BUTTON_8 -> "BUTTON_PADDLE4"
-        else -> null
-    }
+    private fun keyCodeToGamepadKey(keyCode: Int, event: KeyEvent?): String? =
+        GamepadKeys.keyCodeToButtonName(keyCode, GamepadKeys.isPlainJoystick(event?.device))
 
     private fun finishLearning() {
         val keys = learnChord.toList()
@@ -1741,7 +1841,8 @@ class HudEditorOverlayView(
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        val keyName = keyCodeToGamepadKey(keyCode)
+        if (event != null && EditorInput.isMadeUpFromStick(event.flags)) return true
+        val keyName = keyCodeToGamepadKey(keyCode, event)
         if (keyName != null) {
             if (isLearning && selectedButton != null) {
                 // Assigné au relâchement : maintenir R1 puis appuyer X donne "BUTTON_R1+BUTTON_X"
@@ -1756,7 +1857,8 @@ class HudEditorOverlayView(
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
-        val keyName = keyCodeToGamepadKey(keyCode)
+        if (event != null && EditorInput.isMadeUpFromStick(event.flags)) return true
+        val keyName = keyCodeToGamepadKey(keyCode, event)
         if (keyName != null) {
             activeGamepadKeys.remove(keyName)
             if (isLearning && selectedButton != null && learnChord.isNotEmpty()) {
@@ -1816,7 +1918,9 @@ class HudEditorOverlayView(
         liveRsY = if (abs(rawRsY) > 0.08f) rawRsY else 0f
 
         invalidate()
-        return super.onGenericMotionEvent(event)
+        // Say the stick move was used: otherwise Android turns it into made-up D-pad arrow presses (#70).
+        return event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
+            super.onGenericMotionEvent(event)
     }
 
     fun releaseBitmap() {

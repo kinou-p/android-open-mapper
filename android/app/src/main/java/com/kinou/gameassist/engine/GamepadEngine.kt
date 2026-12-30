@@ -7,9 +7,11 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import com.kinou.gameassist.data.model.CameraConfig
+import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GamepadDetector
 import com.kinou.gameassist.data.model.GyroActivation
 import com.kinou.gameassist.data.model.GameProfile
+import com.kinou.gameassist.data.model.MovementMode
 import com.kinou.gameassist.injector.ShizukuTouchInjector
 import com.kinou.gameassist.util.InputDeviceCallbacks
 import kotlinx.coroutines.*
@@ -61,11 +63,15 @@ class GamepadEngine(
         comboRouter.clear()
         if (isCursorMode) setCursorMode(false)
 
-        movementProcessor.release()
         cameraProcessor.release()
         buttonProcessor.releaseAll()
+        virtualPad?.releaseAll()
         hapticManager?.stopAllVibrations()
         injector.resetAllPointers()
+        // After the reset, not before: the engine thread may put the joystick finger back down in
+        // between (drag mode always holds one), and the reset would cancel it while the processor
+        // still thinks it is down. Released here, it goes down again on the next frame.
+        movementProcessor.release()
     }
 
     private val deviceHotplugListener = object : InputManager.InputDeviceListener {
@@ -76,6 +82,7 @@ class GamepadEngine(
             if (isRunning) {
                 hapticManager?.refreshGamepadVibrators()
                 linuxReader.restart()
+                applyPs5Mode() // a non-PlayStation pad may now need the virtual DualSense
             }
         }
 
@@ -89,6 +96,7 @@ class GamepadEngine(
                 }
                 hapticManager?.refreshGamepadVibrators()
                 linuxReader.restart()
+                applyPs5Mode()
             }
         }
 
@@ -136,6 +144,13 @@ class GamepadEngine(
         /** The controller is hidden from the game only while mapping, never while the HUD editor learns keys. */
         fun exclusiveWanted(setting: Boolean, suspended: Boolean): Boolean = setting && !suspended
 
+        /**
+         * [ps5PadPlugged]: PS5 controller mode replays the controller on its virtual DualSense, so
+         * the game must not also get the real one. Not before the virtual pad is plugged in.
+         */
+        fun exclusiveWanted(setting: Boolean, ps5PadPlugged: Boolean, suspended: Boolean): Boolean =
+            exclusiveWanted(setting || ps5PadPlugged, suspended)
+
         const val TRIGGER_THRESHOLD = 0.30f
 
         // Mode curseur : le pointeur du joystick est libéré en entrant, on le réutilise pour cliquer
@@ -162,9 +177,12 @@ class GamepadEngine(
     @Volatile private var isSelectHeld = false
 
     // Mode curseur (L3+R3) : le stick déplace un curseur, A tape à sa position, B quitte,
-    // D-pad haut/droite et bas/gauche règlent la vitesse.
+    // D-pad haut/droite et bas/gauche règlent la vitesse. Raccourci, A et B : réglages du profil.
     @Volatile var isCursorMode = false
         private set
+    @Volatile private var cursorShortcut = CursorShortcut.buttons(CursorShortcut.DEFAULT)
+    @Volatile private var cursorClickButton = "BUTTON_A"
+    @Volatile private var cursorExitButton = "BUTTON_B"
     @Volatile var cursorX = 0f
         private set
     @Volatile var cursorY = 0f
@@ -214,15 +232,17 @@ class GamepadEngine(
             return
         }
         if (isInjectionSuspended) return
-
-        val otherStick = when (normalizedName) {
-            "BUTTON_THUMBL" -> "BUTTON_THUMBR"
-            "BUTTON_THUMBR" -> "BUTTON_THUMBL"
-            else -> null
+        virtualPad?.let {
+            it.button(normalizedName, true, pressedRawButtons)
+            return
         }
-        if (otherStick != null && otherStick in pressedRawButtons) {
-            // L3+R3 : relâche l'action déjà déclenchée par le premier stick cliqué
-            buttonProcessor.onButtonUp(otherStick)
+
+        val shortcut = cursorShortcut
+        if (normalizedName in shortcut && pressedRawButtons.containsAll(shortcut)) {
+            // Cursor shortcut (L3+R3 by default): let go of what its other buttons already pressed.
+            // Its Select is not a modifier any more: its release may come in cursor mode, which skips it.
+            (shortcut - normalizedName).forEach { buttonProcessor.onButtonUp(it) }
+            isSelectHeld = false
             setCursorMode(!isCursorMode)
             return
         }
@@ -279,6 +299,10 @@ class GamepadEngine(
         val normalizedName = btnName.trim().uppercase()
         pressedRawButtons.remove(normalizedName)
         if (isInjectionSuspended) return
+        virtualPad?.let {
+            it.button(normalizedName, false, pressedRawButtons)
+            return
+        }
 
         synchronized(comboLock) {
             // Relâchement du déclencheur d'un combo. Null = appui simple : il suit son cours,
@@ -294,7 +318,7 @@ class GamepadEngine(
         }
 
         if (isCursorMode) {
-            if (normalizedName == "BUTTON_A") cursorTouchUp()
+            if (normalizedName == cursorClickButton) cursorTouchUp()
             return
         }
 
@@ -316,6 +340,7 @@ class GamepadEngine(
             if (suspended) {
                 comboRouter.clear()
                 buttonProcessor.releaseAll()
+                virtualPad?.releaseAll()
             }
             isInjectionSuspended = suspended
         }
@@ -335,12 +360,105 @@ class GamepadEngine(
     private fun applyExclusiveInput() {
         scope.launch(Dispatchers.IO) {
             synchronized(exclusiveLock) {
-                val apk = if (exclusiveWanted(exclusiveSetting, isInjectionSuspended)) context.applicationInfo.sourceDir else null
-                if (linuxReader.exclusiveApkPath == apk) return@synchronized
+                // PS5 mode grabs only once its virtual pad is really plugged in: otherwise the
+                // engine maps to touches as usual and the game may need the real pad
+                val apk = if (exclusiveWanted(exclusiveSetting, virtualPad != null, isInjectionSuspended)) context.applicationInfo.sourceDir else null
+                val passThrough = ps5Setting
+                if (linuxReader.exclusiveApkPath == apk && linuxReader.passThroughSonyPads == passThrough) return@synchronized
                 linuxReader.exclusiveApkPath = apk
+                linuxReader.passThroughSonyPads = passThrough
                 if (isRunning) linuxReader.restart()
             }
         }
+    }
+
+    private fun dpadAxis(negative: String, positive: String): Float =
+        (if (positive in pressedRawButtons) 1f else 0f) - (if (negative in pressedRawButtons) 1f else 0f)
+
+    @Volatile private var ps5Setting = false
+
+    /** The virtual pad failed or died: no retry until the setting is switched on again or the engine restarts. */
+    @Volatile private var ps5GaveUp = false
+
+    /** PS5 controller mode could not plug its virtual DualSense in, or lost it: the engine is back to touches. */
+    var onPs5ModeFailed: (() -> Unit)? = null
+
+    /** PS5 controller mode (test): while set, raw inputs go to this virtual DualSense, not to touches. */
+    @Volatile var virtualPad: VirtualDualSense? = null
+        private set
+
+    /** One open/close at a time; held across the blocking open, so never taken by [stop]. */
+    private val ps5Lock = Any()
+    /** Guards only the swap of [virtualPad]. */
+    private val padLock = Any()
+
+    /** Plugs the virtual DualSense in while running with the setting on, unplugs it otherwise. Off the caller's thread. */
+    private fun applyPs5Mode() {
+        scope.launch(Dispatchers.IO) {
+            synchronized(ps5Lock) {
+                // A real PlayStation pad alone needs no virtual one: it passes through untouched
+                val want = isRunning && ps5Setting && !ps5GaveUp && DualSenseMapping.needsVirtualPad(connectedGamepadVendors())
+                if (want == (virtualPad != null)) return@synchronized
+                if (!want) {
+                    closeVirtualPad()
+                    return@synchronized
+                }
+                val pad = VirtualDualSense.open(appeared = newDualSenseWatcher(), onDead = ::onVirtualPadDead)
+                if (pad == null) {
+                    ps5GaveUp = true
+                    onPs5ModeFailed?.invoke()
+                    return@synchronized
+                }
+                synchronized(padLock) { virtualPad = pad }
+                // stop() ran during the open: it may have missed the pad
+                if (!isRunning) {
+                    closeVirtualPad()
+                    return@synchronized
+                }
+                // Presses during the open were mapped to touches: their releases now go to the pad
+                synchronized(comboLock) {
+                    comboRouter.clear()
+                    buttonProcessor.releaseAll()
+                }
+            }
+            applyExclusiveInput()
+        }
+    }
+
+    /** Vendor ids of the gamepads Android lists (our own virtual DualSense counts as a Sony pad). */
+    private fun connectedGamepadVendors(): List<Int> = (inputManager?.inputDeviceIds ?: IntArray(0)).toList().mapNotNull { id ->
+        inputManager?.getInputDevice(id)?.takeIf {
+            !it.isVirtual && (it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+                it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK)
+        }?.vendorId
+    }
+
+    /** True once Android lists a DualSense with our ids that wasn't there when this was called. */
+    private fun newDualSenseWatcher(): () -> Boolean {
+        fun dualSenses(): Set<Int> = inputManager?.inputDeviceIds?.filter { id ->
+            inputManager.getInputDevice(id)?.let {
+                it.vendorId == DualSenseMapping.VENDOR_ID && it.productId == DualSenseMapping.PRODUCT_ID
+            } == true
+        }?.toSet().orEmpty()
+        val before = dualSenses()
+        return { (dualSenses() - before).isNotEmpty() }
+    }
+
+    /** Writer thread: uinput died or stalled. Back to touches and the normal (or user-chosen) grab, once. */
+    private fun onVirtualPadDead(pad: VirtualDualSense) {
+        scope.launch(Dispatchers.IO) {
+            if (virtualPad !== pad) return@launch
+            ps5GaveUp = true
+            closeVirtualPad()
+            onPs5ModeFailed?.invoke()
+            applyExclusiveInput()
+        }
+    }
+
+    private fun closeVirtualPad() {
+        val pad = synchronized(padLock) { virtualPad.also { virtualPad = null } } ?: return
+        pad.releaseAll()
+        pad.close()
     }
 
     /** Quitte le mode curseur (ex. surcouche impossible à afficher). */
@@ -374,7 +492,7 @@ class GamepadEngine(
     private fun onCursorButtonDown(name: String) {
         var moved = false
         when (name) {
-            "BUTTON_A" -> synchronized(cursorLock) {
+            cursorClickButton -> synchronized(cursorLock) {
                 if (!isCursorTouching) {
                     isCursorTouching = true
                     moved = true
@@ -387,7 +505,7 @@ class GamepadEngine(
                     // faire un down aussitôt suivi d'un up (clic perdu).
                 }
             }
-            "BUTTON_B" -> setCursorMode(false)
+            cursorExitButton -> setCursorMode(false)
             "DPAD_UP", "DPAD_RIGHT" -> { changeCursorSpeed(CursorSpeed.STEP); moved = true }
             "DPAD_DOWN", "DPAD_LEFT" -> { changeCursorSpeed(-CursorSpeed.STEP); moved = true }
         }
@@ -467,8 +585,15 @@ class GamepadEngine(
     fun setProfile(profile: GameProfile) {
         currentProfile = profile
         exclusiveSetting = profile.settings.exclusiveController
+        val ps5 = profile.settings.ps5ControllerMode
+        if (ps5 && !ps5Setting) ps5GaveUp = false // switched on again: try again
+        ps5Setting = ps5
         applyExclusiveInput()
+        applyPs5Mode()
         cursorSpeed = CursorSpeed.coerce(profile.settings.cursorSpeed)
+        cursorShortcut = CursorShortcut.buttons(profile.settings.cursorShortcut)
+        cursorClickButton = profile.settings.cursorClickButton
+        cursorExitButton = profile.settings.cursorExitButton
         // Snapshots immuables et isolés du modèle : la boucle engine lit ces copies
         // @Volatile, jamais mutées in-place, donc aucune data race avec l'UI/l'éditeur.
         movementProcessor.config = profile.joystick.copy()
@@ -503,6 +628,8 @@ class GamepadEngine(
             hapticManager?.registerListener()
             injector.connect()
             linuxReader.start()
+            ps5GaveUp = false
+            applyPs5Mode()
 
             val hz = currentProfile?.settings?.pollingRateHz ?: 120
             val targetHz = hz.coerceIn(30, 240)
@@ -524,7 +651,10 @@ class GamepadEngine(
                     try {
                         val cursorActive = isCursorMode
                         val isFiring = !cursorActive && (rtPressed || buttonProcessor.isFireActive())
-                        if (isInjectionSuspended) {
+                        val pad = virtualPad
+                        if (isInjectionSuspended || pad != null) {
+                            // PS5 controller mode: no touches, the sticks go to the virtual DualSense
+                            if (!isInjectionSuspended) pad?.sticks(lx, ly, rx, ry)
                             dropGyro()
                             if (!suspendPrepared) {
                                 movementProcessor.release()
@@ -538,17 +668,21 @@ class GamepadEngine(
                             suspendPrepared = false
                             cursorPrepared = false
                             val isAds = ltPressed || buttonProcessor.isAdsActive()
+                            // Drag mode (#64): the D-pad drags the finger too, like an arcade stick
+                            val drag = movementProcessor.config.mode == MovementMode.DRAG
+                            val moveX = if (drag) (lx + dpadAxis("DPAD_LEFT", "DPAD_RIGHT")).coerceIn(-1f, 1f) else lx
+                            val moveY = if (drag) (ly + dpadAxis("DPAD_UP", "DPAD_DOWN")).coerceIn(-1f, 1f) else ly
                             if (buttonProcessor.hasAimButtons()) {
                                 // MOBA profile: the right stick only drives the aim joystick of the game
                                 // (the camera would press the fire zone). The left stick still walks.
                                 cameraProcessor.release()
                                 dropGyro()
-                                movementProcessor.process(lx, ly, false, isFiring = isFiring)
+                                movementProcessor.process(moveX, moveY, false, isFiring = isFiring)
                                 buttonProcessor.processAimJoystick(rx, ry)
                             } else {
                                 val camCfg = cameraProcessor.config
                                 val isAimingOrCamera = isAds || isFiring || rightStickAims(rx, ry, camCfg)
-                                movementProcessor.process(lx, ly, isAimingOrCamera, isFiring = isFiring)
+                                movementProcessor.process(moveX, moveY, isAimingOrCamera, isFiring = isFiring)
                                 var gyroDx = 0f
                                 var gyroDy = 0f
                                 if (camCfg.gyroApplies) {
@@ -581,7 +715,7 @@ class GamepadEngine(
                         buttonProcessor.processPendingTaps(nowNanos)
 
                         // Continuous firing gamepad rumble recoil
-                        if (isFiring) {
+                        if (isFiring && !buttonProcessor.isRumbleMuted(nowNanos)) {
                             val hapticCfg = currentProfile?.settings
                             if (hapticCfg?.hapticFeedback == true && hapticCfg.hapticFire) {
                                 if (nowNanos - lastRecoilNanos >= recoilIntervalNanos) {
@@ -648,6 +782,7 @@ class GamepadEngine(
             } catch (_: Exception) {}
             linuxReader.stop()
             gyroSource.stop()
+            closeVirtualPad()
             resetAllInputs()
             hapticManager?.release()
 
@@ -680,7 +815,7 @@ class GamepadEngine(
     fun handleKeyEvent(event: KeyEvent): Boolean {
         if (!isRunning) return false
         val action = event.action
-        val btnName = keyCodeToButtonName(event.keyCode) ?: return false
+        val btnName = GamepadKeys.buttonName(event) ?: return false
 
         when (action) {
             KeyEvent.ACTION_DOWN -> {
@@ -766,32 +901,5 @@ class GamepadEngine(
         }
 
         return true
-    }
-
-    private fun keyCodeToButtonName(keyCode: Int): String? {
-        return when (keyCode) {
-            KeyEvent.KEYCODE_BUTTON_A -> "BUTTON_A"
-            KeyEvent.KEYCODE_BUTTON_B -> "BUTTON_B"
-            KeyEvent.KEYCODE_BUTTON_X -> "BUTTON_X"
-            KeyEvent.KEYCODE_BUTTON_Y -> "BUTTON_Y"
-            KeyEvent.KEYCODE_BUTTON_L1 -> "BUTTON_L1"
-            KeyEvent.KEYCODE_BUTTON_R1 -> "BUTTON_R1"
-            KeyEvent.KEYCODE_BUTTON_L2 -> "BUTTON_L2"
-            KeyEvent.KEYCODE_BUTTON_R2 -> "BUTTON_R2"
-            KeyEvent.KEYCODE_BUTTON_THUMBL -> "BUTTON_THUMBL"
-            KeyEvent.KEYCODE_BUTTON_THUMBR -> "BUTTON_THUMBR"
-            KeyEvent.KEYCODE_BUTTON_START -> "BUTTON_START"
-            KeyEvent.KEYCODE_BUTTON_SELECT -> "BUTTON_SELECT"
-            KeyEvent.KEYCODE_BUTTON_MODE -> "BUTTON_MODE"
-            KeyEvent.KEYCODE_DPAD_UP -> "DPAD_UP"
-            KeyEvent.KEYCODE_DPAD_DOWN -> "DPAD_DOWN"
-            KeyEvent.KEYCODE_DPAD_LEFT -> "DPAD_LEFT"
-            KeyEvent.KEYCODE_DPAD_RIGHT -> "DPAD_RIGHT"
-            KeyEvent.KEYCODE_BUTTON_1, KeyEvent.KEYCODE_BUTTON_5, KeyEvent.KEYCODE_BUTTON_C -> "BUTTON_PADDLE1"
-            KeyEvent.KEYCODE_BUTTON_2, KeyEvent.KEYCODE_BUTTON_6, KeyEvent.KEYCODE_BUTTON_Z -> "BUTTON_PADDLE2"
-            KeyEvent.KEYCODE_BUTTON_3, KeyEvent.KEYCODE_BUTTON_7 -> "BUTTON_PADDLE3"
-            KeyEvent.KEYCODE_BUTTON_4, KeyEvent.KEYCODE_BUTTON_8 -> "BUTTON_PADDLE4"
-            else -> null
-        }
     }
 }

@@ -101,6 +101,9 @@
     <string name="camera_enabled_desc">Désactivez si le jeu lit déjà lui-même le stick droit, ou pour un profil curseur seul (L3+R3).</string>
     <string name="exclusive_controller_title">🔒 Cacher la manette au jeu</string>
     <string name="exclusive_controller_desc">Pour les jeux qui lisent aussi la manette eux-mêmes (caméra inversée, entrées en double). Pendant le mapping, seul OpenMapper reçoit la manette et le jeu ne voit que les touchers. À laisser désactivé pour les autres jeux. Tant que c’est activé, l’écran de test manette de l’app ne voit pas la manette.</string>
+    <string name="ps5_controller_mode_title">🎮 Mode manette PS5 (test)</string>
+    <string name="ps5_controller_mode_desc">Version de test. Pendant le mapping, OpenMapper prend ta manette et la rejoue comme une DualSense PS5 virtuelle au lieu de toucher l’écran, pour que les apps comme PS Remote Play voient une vraie manette PlayStation et cachent leurs boutons à l’écran. Les boutons du profil ne sont pas utilisés tant que c’est activé.</string>
+    <string name="ps5_controller_mode_failed">Mode manette PS5 : la DualSense virtuelle n’a pas pu être créée ou s’est arrêtée. Retour au mapping normal.</string>
     <string name="tab_buttons_title">🎮 Touches</string>
     <string name="tab_haptic_title">📳 Haptique</string>
     <string name="profile_copied_toast">Profil copié dans le presse-papier !</string>
@@ -318,7 +321,7 @@
     <string name="visual_editor_no_screenshot_hint">📸 Touchez « Importer Capture » pour charger une capture d\'écran de votre jeu et disposer vos touches dessus !</string>
     <string name="visual_editor_bg_opacity">Fond : %1$d%%</string>
     <string name="cursor_speed">🖱️ Vitesse %1$sx</string>
-    <string name="cursor_mode_on">🖱️ Curseur ACTIF · Vitesse %1$sx · D-pad : vitesse · B : quitter</string>
+    <string name="cursor_mode_on">🖱️ Curseur ACTIF · Vitesse %1$sx · D-pad : vitesse · %2$s : quitter</string>
     <!-- Bug report / diagnostics export -->
     <string name="bug_report_title">Signaler un bug</string>
     <string name="bug_report_back">Retour</string>
@@ -404,11 +407,19 @@
     <string name="overlay_role_aim_badge">🕹️ VISER</string>
     <string name="overlay_mode_rapid_badge">RAPID ⚡</string>
     <string name="overlay_mode_hold_badge">MAINT</string>
-    <string name="overlay_mode_tap_badge">APPUI</string>
+    <string name="overlay_mode_tap_badge">1× APPUI</string>
+    <string name="overlay_mode_hold_menu">MAINT · le doigt suit le bouton</string>
+    <string name="overlay_mode_tap_menu">1× APPUI · un appui bref, même s\'il est maintenu</string>
+    <string name="overlay_mode_rapid_menu">RAPID ⚡ · appuie encore et encore tant qu\'il est maintenu</string>
     <string name="overlay_strafe_on">⚡ Strafe: ON</string>
     <string name="overlay_strafe_off">⚡ Strafe: OFF</string>
+    <string name="overlay_drag_on">✋ Glisser partout: ON</string>
+    <string name="overlay_drag_off">✋ Glisser partout: OFF</string>
     <string name="overlay_recoil_on">🎯 Recul: ON</string>
     <string name="overlay_recoil_off">🎯 Recul: OFF</string>
+    <string name="overlay_vibrate_on">📳 Vibrer: ON</string>
+    <string name="overlay_vibrate_taps">📳 Vibrer: appuis courts</string>
+    <string name="overlay_vibrate_off">📳 Vibrer: OFF</string>
     <string name="overlay_role_fire_label">🔥 Tir</string>
     <string name="overlay_role_reload_label">🔄 Rech.</string>
     <string name="overlay_role_recoil_label">🎯 Recul</string>
@@ -477,7 +488,13 @@
     <string name="visual_stick_position">🕹️ Position Stick RS : %1$d%%</string>
     <string name="visual_stick_output">Sortie : %1$d%%</string>
     <string name="err_apk_package_mismatch">Le package cible de l\'APK (%1$s) ne correspond pas à l\'application courante (%2$s).</string>
-    <string name="cursor_speed_setting_title">🖱️ Vitesse du curseur virtuel (L3+R3)</string>
+    <string name="cursor_speed_setting_title">🖱️ Vitesse du curseur virtuel</string>
+    <string name="cursor_shortcut_title">🖱️ Raccourci du curseur</string>
+    <string name="cursor_shortcut_desc">Maintenez deux boutons ensemble pour activer et désactiver le curseur virtuel. Choisissez d\'autres boutons, ou désactivez-le, si le jeu utilise L3 + R3 ensemble. La barre de la surcouche garde toujours le bouton du curseur.</string>
+    <string name="cursor_shortcut_first">Premier bouton</string>
+    <string name="cursor_shortcut_second">Deuxième bouton</string>
+    <string name="cursor_click_title">Bouton de clic du curseur</string>
+    <string name="cursor_exit_title">Bouton pour quitter le curseur</string>
     <string name="moba_section_title">Boutons de visée MOBA</string>
     <string name="moba_section_desc">Boutons au rôle Viser (défini dans léditeur HUD) : maintenir pour appuyer sur le joystick de visée du jeu, bouger le stick droit pour viser, relâcher pour tirer.</string>
     <string name="moba_aim_radius_label">Portée de visée (distance de glissement)</string>

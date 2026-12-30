@@ -101,6 +101,9 @@
     <string name="camera_enabled_desc">Desactívalo si el juego ya lee el stick derecho, o para un perfil solo de cursor (L3+R3).</string>
     <string name="exclusive_controller_title">🔒 Ocultar el mando al juego</string>
     <string name="exclusive_controller_desc">Para juegos que también leen el mando por su cuenta (cámara invertida, entradas dobles). Mientras se mapea, solo OpenMapper recibe el mando y el juego solo ve toques. Déjalo desactivado para otros juegos. Mientras está activo, la pantalla de prueba del mando de la app no ve el mando.</string>
+    <string name="ps5_controller_mode_title">🎮 Modo mando de PS5 (prueba)</string>
+    <string name="ps5_controller_mode_desc">Versión de prueba. Mientras se mapea, OpenMapper toma tu mando y lo reproduce como un DualSense de PS5 virtual en lugar de tocar la pantalla, para que apps como PS Remote Play vean un mando PlayStation real y oculten sus botones en pantalla. Los botones del perfil no se usan mientras está activo.</string>
+    <string name="ps5_controller_mode_failed">Modo mando de PS5: no se pudo crear el DualSense virtual o dejó de funcionar. Se vuelve al mapeo normal.</string>
     <string name="tab_buttons_title">🎮 Botones</string>
     <string name="tab_haptic_title">📳 Háptica</string>
     <string name="profile_copied_toast">¡Perfil copiado al portapapeles!</string>
@@ -327,7 +330,7 @@
     <string name="gamepad_rumble_not_supported">Vibración no soportada por este mando</string>
     <string name="gamepad_none_connected">Ningún mando conectado</string>
     <string name="cursor_speed">🖱️ Velocidad %1$sx</string>
-    <string name="cursor_mode_on">🖱️ Cursor ACTIVO · Velocidad %1$sx · D-pad: velocidad · B: salir</string>
+    <string name="cursor_mode_on">🖱️ Cursor ACTIVO · Velocidad %1$sx · D-pad: velocidad · %2$s: salir</string>
     <!-- Bug report / diagnostics export -->
     <string name="bug_report_title">Informar de un error</string>
     <string name="bug_report_back">Atrás</string>
@@ -406,11 +409,19 @@
     <string name="overlay_role_aim_badge">🕹️ APUNTAR</string>
     <string name="overlay_mode_rapid_badge">RAPID ⚡</string>
     <string name="overlay_mode_hold_badge">MANT</string>
-    <string name="overlay_mode_tap_badge">TOQUE</string>
+    <string name="overlay_mode_tap_badge">1× TOQUE</string>
+    <string name="overlay_mode_hold_menu">MANT · el dedo sigue al botón</string>
+    <string name="overlay_mode_tap_menu">1× TOQUE · un toque rápido, aunque lo mantengas</string>
+    <string name="overlay_mode_rapid_menu">RAPID ⚡ · toca una y otra vez mientras lo mantienes</string>
     <string name="overlay_strafe_on">⚡ Strafe: ON</string>
     <string name="overlay_strafe_off">⚡ Strafe: OFF</string>
+    <string name="overlay_drag_on">✋ Arrastre libre: ON</string>
+    <string name="overlay_drag_off">✋ Arrastre libre: OFF</string>
     <string name="overlay_recoil_on">🎯 Retroceso: ON</string>
     <string name="overlay_recoil_off">🎯 Retroceso: OFF</string>
+    <string name="overlay_vibrate_on">📳 Vibrar: ON</string>
+    <string name="overlay_vibrate_taps">📳 Vibrar: toques cortos</string>
+    <string name="overlay_vibrate_off">📳 Vibrar: OFF</string>
     <string name="overlay_role_fire_label">🔥 Disparo</string>
     <string name="overlay_role_reload_label">🔄 Rec.</string>
     <string name="overlay_role_recoil_label">🎯 Retroceso</string>
@@ -479,7 +490,13 @@
     <string name="visual_stick_position">🕹️ Posición del stick RS: %1$d%%</string>
     <string name="visual_stick_output">Salida: %1$d%%</string>
     <string name="err_apk_package_mismatch">El paquete de destino del APK (%1$s) no coincide con la aplicación actual (%2$s).</string>
-    <string name="cursor_speed_setting_title">🖱️ Velocidad del cursor virtual (L3+R3)</string>
+    <string name="cursor_speed_setting_title">🖱️ Velocidad del cursor virtual</string>
+    <string name="cursor_shortcut_title">🖱️ Atajo del cursor</string>
+    <string name="cursor_shortcut_desc">Mantén dos botones a la vez para activar y desactivar el cursor virtual. Elige otros botones, o desactívalo, si el juego usa L3 + R3 a la vez. La barra de la superposición siempre tiene el botón del cursor.</string>
+    <string name="cursor_shortcut_first">Primer botón</string>
+    <string name="cursor_shortcut_second">Segundo botón</string>
+    <string name="cursor_click_title">Botón de clic del cursor</string>
+    <string name="cursor_exit_title">Botón para salir del cursor</string>
     <string name="moba_section_title">Botones de apuntado MOBA</string>
     <string name="moba_section_desc">Botones con el rol Apuntar (se define en el editor HUD): mantén para pulsar el joystick de apuntado del juego, mueve el stick derecho para apuntar y suelta para disparar.</string>
     <string name="moba_aim_radius_label">Alcance de apuntado (distancia de arrastre)</string>

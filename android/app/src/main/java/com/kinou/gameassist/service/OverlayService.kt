@@ -18,6 +18,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.kinou.gameassist.MainActivity
 import com.kinou.gameassist.R
+import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.model.deepCopy
 import com.kinou.gameassist.data.repository.ProfileRepository
@@ -156,6 +157,11 @@ class OverlayService : LifecycleService() {
                 }
             }
             showHotSwitchToast(message)
+        }
+        engine.onPs5ModeFailed = {
+            mainHandler.post {
+                android.widget.Toast.makeText(applicationContext, getString(R.string.ps5_controller_mode_failed), android.widget.Toast.LENGTH_LONG).show()
+            }
         }
         engine.onCursorModeChanged = { on ->
             mainHandler.post { if (on) showCursorOverlay() else hideCursorOverlay() }
@@ -609,7 +615,8 @@ class OverlayService : LifecycleService() {
             windowManager.addView(view, params)
             cursorView = view
             view.update(engine.cursorX, engine.cursorY, engine.isCursorTouching)
-            view.showLabel(getString(R.string.cursor_mode_on, CursorSpeed.format(engine.cursorSpeed)), 2500L)
+            val exitButton = CursorShortcut.label(currentProfile?.settings?.cursorExitButton ?: "BUTTON_B")
+            view.showLabel(getString(R.string.cursor_mode_on, CursorSpeed.format(engine.cursorSpeed), exitButton), 2500L)
         } catch (_: Exception) {
             // Sans curseur visible (permission de surcouche retirée…), ne pas cliquer à l'aveugle
             engine.exitCursorMode()

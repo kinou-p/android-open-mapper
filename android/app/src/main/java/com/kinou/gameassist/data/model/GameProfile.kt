@@ -3,6 +3,35 @@ package com.kinou.gameassist.data.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+object CursorShortcut {
+    /** Pressing both of these turns the virtual cursor on and off. */
+    val DEFAULT = listOf("BUTTON_THUMBL", "BUTTON_THUMBR")
+
+    /** Buttons offered for the shortcut. */
+    val SHORTCUT_BUTTONS = listOf(
+        "BUTTON_THUMBL", "BUTTON_THUMBR", "BUTTON_SELECT", "BUTTON_START",
+        "BUTTON_L1", "BUTTON_R1", "BUTTON_L2", "BUTTON_R2",
+        "BUTTON_A", "BUTTON_B", "BUTTON_X", "BUTTON_Y"
+    )
+
+    /** Buttons offered for the cursor's click and exit: never a D-pad, it changes the cursor speed. */
+    val CURSOR_BUTTONS = listOf(
+        "BUTTON_A", "BUTTON_B", "BUTTON_X", "BUTTON_Y",
+        "BUTTON_L1", "BUTTON_R1", "BUTTON_L2", "BUTTON_R2"
+    )
+
+    /** The two buttons to hold together, or none (off) unless [shortcut] is two different buttons. */
+    fun buttons(shortcut: List<String>): Set<String> =
+        shortcut.toSet().takeIf { shortcut.size == 2 && it.size == 2 } ?: emptySet()
+
+    /** "BUTTON_B" -> "B", "BUTTON_THUMBL" -> "L3", as printed on the controller. */
+    fun label(button: String) = when (button) {
+        "BUTTON_THUMBL" -> "L3"
+        "BUTTON_THUMBR" -> "R3"
+        else -> button.removePrefix("BUTTON_")
+    }
+}
+
 @Serializable
 data class GameSettings(
     @SerialName("polling_rate_hz")
@@ -30,6 +59,18 @@ data class GameSettings(
     @SerialName("cursor_speed")
     var cursorSpeed: Float = 1.0f,
 
+    // The two buttons that turn the virtual cursor on and off (empty = off). Games that use
+    // L3 + R3 together (GTA's focus) need another pair, or none: the toolbar keeps the cursor button.
+    @SerialName("cursor_shortcut")
+    var cursorShortcut: List<String> = CursorShortcut.DEFAULT,
+
+    // In cursor mode: the button that touches the screen, and the one that leaves cursor mode
+    @SerialName("cursor_click_button")
+    var cursorClickButton: String = "BUTTON_A",
+
+    @SerialName("cursor_exit_button")
+    var cursorExitButton: String = "BUTTON_B",
+
     // MOBA buttons (aim_joystick role): drag range (fraction of the screen height)
     // and right-stick deadzone
     @SerialName("aim_radius")
@@ -41,7 +82,12 @@ data class GameSettings(
     // Take the controller exclusively while mapping, so games that partly read it themselves
     // (inverted camera, double inputs) only see the touches. Off: today's behaviour (issue #28).
     @SerialName("exclusive_controller")
-    var exclusiveController: Boolean = false
+    var exclusiveController: Boolean = false,
+
+    // Test version (improvements plan item 7): the controller is taken exclusively and replayed
+    // on a virtual DualSense instead of being mapped to touches, for PS Remote Play.
+    @SerialName("ps5_controller_mode")
+    var ps5ControllerMode: Boolean = false
 )
 
 @Serializable

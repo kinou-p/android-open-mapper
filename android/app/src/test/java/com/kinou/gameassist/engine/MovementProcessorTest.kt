@@ -1,6 +1,7 @@
 package com.kinou.gameassist.engine
 
 import com.kinou.gameassist.data.model.JoystickConfig
+import com.kinou.gameassist.data.model.MovementMode
 import com.kinou.gameassist.injector.ShizukuTouchInjector
 import org.junit.Assert.*
 import org.junit.Before
@@ -211,5 +212,78 @@ class MovementProcessorTest {
         // Second release when already released does not produce extra UP events
         processor.release()
         assertEquals(3, injector.events.size)
+    }
+
+    // Drag mode (issue #64): engine frames every 10 ms on a fake clock
+    private var now = 0L
+
+    private fun dragFrames(lx: Float, ly: Float, frames: Int) = repeat(frames) {
+        now += 10_000_000L
+        processor.process(lx, ly)
+    }
+
+    private fun startDrag(speed: Float = 1f) {
+        config.mode = MovementMode.DRAG
+        config.dragSpeed = speed
+        processor.clock = { now }
+        processor.process(0f, 0f)
+    }
+
+    @Test
+    fun dragModeHoldsAFingerOnTheStartPointWithoutTheStick() {
+        startDrag()
+        dragFrames(0f, 0f, 20)
+
+        assertEquals(listOf("DOWN"), injector.events.map { it.type })
+        assertEquals(0.20f * 2400, injector.events[0].x, 0.01f)
+        assertEquals(0.80f * 1080, injector.events[0].y, 0.01f)
+    }
+
+    @Test
+    fun dragModeMovesTheFingerBySpeedTimesTime() {
+        startDrag(speed = 2f)
+        dragFrames(1f, 0f, 50) // 0.5 s fully tilted
+
+        val last = injector.events.last()
+        assertEquals("MOVE", last.type)
+        assertEquals(0.20f * 2400 + MovementProcessor.DRAG_PX_PER_SEC * 2f * 0.5f, last.x, 1f)
+        assertEquals(0.80f * 1080, last.y, 0.01f)
+    }
+
+    @Test
+    fun letGoTheFingerStaysWhereItIs() {
+        startDrag()
+        dragFrames(0f, -1f, 30)
+        val reached = injector.events.last()
+
+        dragFrames(0f, 0f, 30)
+
+        assertEquals("no jump back, no lift", reached, injector.events.last())
+        assertTrue(injector.events.none { it.type == "UP" })
+    }
+
+    @Test
+    fun theDraggedFingerNeverLeavesTheScreen() {
+        startDrag(speed = 4f)
+        dragFrames(-1f, 1f, 300)
+
+        val last = injector.events.last()
+        assertEquals(0f, last.x, 0.01f)
+        assertEquals(1079f, last.y, 0.01f)
+    }
+
+    @Test
+    fun afterAPauseTheDragStartsAgainWhereItWasLifted() {
+        startDrag()
+        dragFrames(1f, 0f, 30)
+        processor.release()
+        val lifted = injector.events.last()
+
+        processor.process(0f, 0f)
+
+        assertEquals("UP", lifted.type)
+        val down = injector.events.last()
+        assertEquals("DOWN", down.type)
+        assertEquals(lifted.x, down.x, 0.01f)
     }
 }

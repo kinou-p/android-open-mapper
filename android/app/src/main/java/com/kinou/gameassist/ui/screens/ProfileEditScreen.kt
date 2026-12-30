@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.CameraMode
+import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.model.GyroActivation
 import com.kinou.gameassist.data.model.ResponseCurve
@@ -91,10 +92,14 @@ fun ProfileEditScreen(
     var jiggleSpeed by remember(profile.id) { mutableFloatStateOf(profile.joystick.jiggleSpeed) }
     // Vitesse du curseur virtuel (L3+R3) : même valeur que le D-pad en jeu, bornée par CursorSpeed.
     var cursorSpeed by remember(profile.id) { mutableFloatStateOf(CursorSpeed.coerce(profile.settings.cursorSpeed)) }
+    var cursorShortcut by remember(profile.id) { mutableStateOf(profile.settings.cursorShortcut) }
+    var cursorClickButton by remember(profile.id) { mutableStateOf(profile.settings.cursorClickButton) }
+    var cursorExitButton by remember(profile.id) { mutableStateOf(profile.settings.cursorExitButton) }
     var aimRadius by remember(profile.id) { mutableFloatStateOf(AimSettings.coerceRadius(profile.settings.aimRadius)) }
     var aimDeadzone by remember(profile.id) { mutableFloatStateOf(AimSettings.coerceDeadzone(profile.settings.aimDeadzone)) }
     var responseCurve by remember(profile.id) { mutableStateOf(profile.camera.responseCurve) }
     var exclusiveController by remember(profile.id) { mutableStateOf(profile.settings.exclusiveController) }
+    var ps5ControllerMode by remember(profile.id) { mutableStateOf(profile.settings.ps5ControllerMode) }
     var leftStickEnabled by remember(profile.id) { mutableStateOf(profile.joystick.enabled) }
     var cameraEnabled by remember(profile.id) { mutableStateOf(profile.camera.enabled) }
     var cameraMode by remember(profile.id) { mutableStateOf(profile.camera.mode) }
@@ -281,36 +286,16 @@ fun ProfileEditScreen(
 
                         // Right stick: swipe camera or second joystick (twin-stick games, issue #29)
                         Text(stringResource(R.string.right_stick_mode_title), color = TextSecondary, fontSize = 13.sp)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
+                        ChoiceRow(
+                            options = listOf(
                                 CameraMode.SWIPE to stringResource(R.string.right_stick_mode_swipe),
                                 CameraMode.JOYSTICK to stringResource(R.string.right_stick_mode_joystick)
-                            ).forEach { (m, title) ->
-                                val active = cameraMode == m
-                                Button(
-                                    onClick = {
-                                        cameraMode = m
-                                        profile.camera.mode = m
-                                        onSave()
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (active) NeonCyan else DarkCardBorder
-                                    ),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        title,
-                                        color = if (active) DarkBackground else TextPrimary,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
+                            ),
+                            selected = cameraMode
+                        ) {
+                            cameraMode = it
+                            profile.camera.mode = it
+                            onSave()
                         }
                         if (cameraMode == CameraMode.JOYSTICK) {
                             Text(stringResource(R.string.right_stick_joystick_desc), color = TextSecondary, fontSize = 11.sp)
@@ -934,6 +919,43 @@ fun ProfileEditScreen(
 
                         HorizontalDivider(color = DarkCardBorder.copy(alpha = 0.5f), thickness = 1.dp)
 
+                        // Test version: replay the controller as a virtual DualSense (PS Remote Play)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.ps5_controller_mode_title),
+                                    color = TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    stringResource(R.string.ps5_controller_mode_desc),
+                                    color = TextSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Switch(
+                                checked = ps5ControllerMode,
+                                onCheckedChange = {
+                                    ps5ControllerMode = it
+                                    profile.settings.ps5ControllerMode = it
+                                    onSave()
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = DarkBackground,
+                                    checkedTrackColor = NeonPink,
+                                    uncheckedThumbColor = TextSecondary,
+                                    uncheckedTrackColor = DarkSurface
+                                )
+                            )
+                        }
+
+                        HorizontalDivider(color = DarkCardBorder.copy(alpha = 0.5f), thickness = 1.dp)
+
                         SliderSetting(
                             label = stringResource(R.string.joystick_deadzone),
                             value = deadzoneJoy,
@@ -1098,6 +1120,48 @@ fun ProfileEditScreen(
                             },
                             onValueChangeFinished = { onSave() }
                         )
+
+                        // Games that use L3 + R3 themselves (GTA's focus) need another shortcut or none
+                        fun saveShortcut(buttons: List<String>) {
+                            cursorShortcut = buttons
+                            profile.settings.cursorShortcut = buttons
+                            onSave()
+                        }
+                        val shortcut = cursorShortcut.takeIf { CursorShortcut.buttons(it).isNotEmpty() }.orEmpty()
+                        StickSwitch(
+                            title = stringResource(R.string.cursor_shortcut_title),
+                            description = stringResource(R.string.cursor_shortcut_desc),
+                            checked = shortcut.isNotEmpty()
+                        ) { saveShortcut(if (it) CursorShortcut.DEFAULT else emptyList()) }
+                        if (shortcut.isNotEmpty()) {
+                            val (first, second) = shortcut
+                            // Six per row so the labels fit; the second row never offers the first pick
+                            Text(stringResource(R.string.cursor_shortcut_first), color = TextSecondary, fontSize = 13.sp)
+                            CursorShortcut.SHORTCUT_BUTTONS.chunked(6).forEach { row ->
+                                ChoiceRow(row.map { it to CursorShortcut.label(it) }, selected = first) {
+                                    saveShortcut(listOf(it, if (it == second) first else second))
+                                }
+                            }
+                            Text(stringResource(R.string.cursor_shortcut_second), color = TextSecondary, fontSize = 13.sp)
+                            (CursorShortcut.SHORTCUT_BUTTONS - first).chunked(6).forEach { row ->
+                                ChoiceRow(row.map { it to CursorShortcut.label(it) }, selected = second) {
+                                    saveShortcut(listOf(first, it))
+                                }
+                            }
+                        }
+                        val cursorButtons = CursorShortcut.CURSOR_BUTTONS.map { it to CursorShortcut.label(it) }
+                        Text(stringResource(R.string.cursor_click_title), color = TextSecondary, fontSize = 13.sp)
+                        ChoiceRow(cursorButtons, selected = cursorClickButton) {
+                            cursorClickButton = it
+                            profile.settings.cursorClickButton = it
+                            onSave()
+                        }
+                        Text(stringResource(R.string.cursor_exit_title), color = TextSecondary, fontSize = 13.sp)
+                        ChoiceRow(cursorButtons, selected = cursorExitButton) {
+                            cursorExitButton = it
+                            profile.settings.cursorExitButton = it
+                            onSave()
+                        }
 
                         // MOBA aim buttons (role "Aim" in the HUD editor): drag range and stick deadzone.
                         HorizontalDivider(color = DarkCardBorder.copy(alpha = 0.5f), thickness = 1.dp)
@@ -1413,6 +1477,35 @@ fun ProfileEditScreen(
                 showPackageDialog = false
             }
         )
+    }
+}
+
+/** One button per option on a row; the [selected] one is lit. */
+@Composable
+private fun <T> ChoiceRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        options.forEach { (value, title) ->
+            val active = selected == value
+            Button(
+                onClick = { onSelect(value) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (active) NeonCyan else DarkCardBorder
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    title,
+                    color = if (active) DarkBackground else TextPrimary,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                    fontSize = 11.sp
+                )
+            }
+        }
     }
 }
 

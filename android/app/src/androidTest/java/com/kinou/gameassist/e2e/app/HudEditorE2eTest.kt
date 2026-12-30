@@ -21,6 +21,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.kinou.gameassist.MainActivity
 import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.ButtonMode
+import com.kinou.gameassist.data.model.ButtonHaptic
+import com.kinou.gameassist.data.model.MovementMode
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.GameProfile
 import kotlinx.serialization.json.Json
@@ -203,6 +205,49 @@ class HudEditorE2eTest {
     }
 
     @Test
+    fun anAddedButtonHoldsItsFingerLikeTheControllerButton() {
+        // A Tap button lifts its finger at once even when held, which most games do not expect
+        val view = editor()!!
+
+        tap(view, view.btnAddRect)
+        waitFor("the new button to be selected") { view.selectedButton?.id != null && view.selectedButton?.id != "hud_a" }
+        tap(view, view.btnSaveRect)
+
+        waitFor("both buttons to be saved") { saved()?.buttons?.size == 2 }
+        assertEquals(ButtonMode.HOLD, saved()!!.buttons.single { it.id != "hud_a" }.mode)
+    }
+
+    @Test
+    fun theModeMenuSaysWhatEachModeDoes() {
+        val view = editor()!!
+        tap(view, view.width * 0.5f, view.height * 0.5f)
+        waitFor("the button to be selected") { view.selectedButton?.id == "hud_a" }
+
+        tap(view, view.btnModeRect)
+
+        waitFor("the mode menu to open") { view.menuRowRects.size == ButtonMode.entries.size }
+        assertEquals(
+            listOf(R.string.overlay_mode_hold_menu, R.string.overlay_mode_tap_menu, R.string.overlay_mode_rapid_menu).map(::text),
+            view.menuRowLabels
+        )
+    }
+
+    @Test
+    fun theLeftStickCanDragAnywhereAndItsSpeedIsSaved() {
+        // Shmups (issue #64): the stick drags a held finger across the whole screen
+        val view = editor()!!
+        tap(view, view.width * 0.15f, view.height * 0.70f)
+        waitFor("the left stick to be selected") { view.isJoystickSelected }
+
+        tap(view, view.btnJoyDragRect)
+        tap(view, view.btnDragSpeedIncRect)
+        tap(view, view.btnSaveRect)
+
+        waitFor("drag mode to be saved") { saved()?.joystick?.mode == MovementMode.DRAG }
+        assertEquals(1.25f, saved()!!.joystick.dragSpeed, 0.001f)
+    }
+
+    @Test
     fun aDeletedButtonIsGoneFromTheSavedProfile() {
         val view = editor()!!
         tap(view, view.width * 0.5f, view.height * 0.5f)
@@ -213,6 +258,21 @@ class HudEditorE2eTest {
         tap(view, view.btnSaveRect)
 
         waitFor("the profile to be saved without the button") { saved()?.buttons?.isEmpty() == true }
+    }
+
+    @Test
+    fun aButtonsVibrationCanBeTurnedOffAndIsSaved() {
+        val view = editor()!!
+        tap(view, view.width * 0.5f, view.height * 0.5f)
+        waitFor("the button to be selected") { view.selectedButton?.id == "hud_a" }
+
+        tap(view, view.btnHapticRect)
+        waitFor("vibration on short taps only") { view.selectedButton?.haptic == ButtonHaptic.TAPS }
+        tap(view, view.btnHapticRect)
+        waitFor("vibration off") { view.selectedButton?.haptic == ButtonHaptic.OFF }
+        tap(view, view.btnSaveRect)
+
+        waitFor("the profile to be saved with the button quiet") { saved()?.buttons?.single()?.haptic == ButtonHaptic.OFF }
     }
 
     /** The profile editor's tab only comes back with the screen, so waiting for it proves the HUD editor left. */
