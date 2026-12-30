@@ -12,6 +12,9 @@ import com.kinou.gameassist.data.model.CameraConfig
 import com.kinou.gameassist.data.model.GameProfile
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -176,6 +179,10 @@ class ProfileStorageTest {
         listOf("\"id\"", "\"name\"", "\"description\"", "\"package_name\"", "\"joystick\"", "\"camera\"", "\"buttons\"", "\"settings\"", "\"custom_screenshot_path\"", "\"gamepad_button\"", "\"rapid_fire_rate_hz\"", "\"haptic\"", "\"mode\"", "\"drag_speed\"").forEach {
             assertTrue("$it is saved", saved.contains(it))
         }
+        // Checked inside the joystick object: the buttons have a "mode" too
+        val joystick = Json.parseToJsonElement(saved).jsonObject.getValue("joystick").jsonObject
+        assertEquals("joystick", joystick.getValue("mode").jsonPrimitive.content)
+        assertEquals(1.0f, joystick.getValue("drag_speed").jsonPrimitive.float, 0.001f)
     }
 
     @Test

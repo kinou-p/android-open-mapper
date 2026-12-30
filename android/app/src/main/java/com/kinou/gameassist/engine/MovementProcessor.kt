@@ -33,6 +33,10 @@ class MovementProcessor(
     private var dragX = -1f
     private var dragY = -1f
     private var lastDragNanos = 0L
+    // False while the held finger was put down by joystick mode: drag mode then goes on from there
+    private var dragOwnsTouch = false
+    // After a reset (controller lost) drag mode waits for the stick before putting a finger down
+    private var waitForInput = false
     @Volatile private var ditherPhase = 0f
 
     // Organic humanization state
@@ -61,7 +65,8 @@ class MovementProcessor(
             return
         }
         if (cfg.mode == MovementMode.DRAG) {
-            processDrag(lx, ly, cfg)
+            // Locked like release(): a reset on another thread can't slip between touchDown and isActive
+            synchronized(this) { processDrag(lx, ly, cfg) }
             return
         }
 
@@ -161,11 +166,7 @@ class MovementProcessor(
             val targetX = centerX + (dirX * currentRadius)
             val targetY = centerY + (dirY * currentRadius)
 
-            if (!isActive) {
-                injector.touchDown(POINTER_JOYSTICK, centerX, centerY)
-                isActive = true
-            }
-            injector.touchMove(POINTER_JOYSTICK, targetX, targetY)
+            joystickMove(centerX, centerY, targetX, targetY)
         } else if (cfg.raaKeepAlive && isAimingOrCameraActive) {
             // Rotational Aim Assist (RAA) Keep-Alive:
             // Injects sub-pixel micro-strafe oscillations (3.5% radius) to maintain active in-game tracking bubble
@@ -174,16 +175,24 @@ class MovementProcessor(
             val targetX = centerX + ditherOffset
             val targetY = centerY
 
-            if (!isActive) {
-                injector.touchDown(POINTER_JOYSTICK, centerX, centerY)
-                isActive = true
-            }
-            injector.touchMove(POINTER_JOYSTICK, targetX, targetY)
+            joystickMove(centerX, centerY, targetX, targetY)
         } else {
             if (isActive) {
                 release()
             }
         }
+    }
+
+    private fun joystickMove(centerX: Float, centerY: Float, targetX: Float, targetY: Float) {
+        if (!isActive) {
+            injector.touchDown(POINTER_JOYSTICK, centerX, centerY)
+            isActive = true
+        }
+        injector.touchMove(POINTER_JOYSTICK, targetX, targetY)
+        // If the profile switches to drag mode now, the drag goes on from here
+        dragX = targetX
+        dragY = targetY
+        dragOwnsTouch = false
     }
 
     /**
@@ -195,22 +204,34 @@ class MovementProcessor(
         val now = clock()
         val screenW = injector.screenWidth
         val screenH = injector.screenHeight
+        val mag = hypot(lx, ly)
+        val deadzone = cfg.deadzone
+        // The finger is gone (its touchDown failed or a reset cancelled it): put it down again
+        if (isActive && !injector.isPointerDown(POINTER_JOYSTICK)) isActive = false
         if (!isActive) {
+            if (waitForInput) {
+                if (mag <= deadzone) return
+                waitForInput = false
+            }
             if (dragX < 0f) {
                 dragX = cfg.centerX * screenW
                 dragY = cfg.centerY * screenH
             }
             injector.touchDown(POINTER_JOYSTICK, dragX, dragY)
-            isActive = true
+            isActive = injector.isPointerDown(POINTER_JOYSTICK)
+            dragOwnsTouch = true
             lastDragNanos = now
             return
+        }
+        if (!dragOwnsTouch) {
+            // Switched from joystick mode with its finger down: dragX/dragY hold where it is
+            dragOwnsTouch = true
+            lastDragNanos = now
         }
         // A long pause (engine stalled) must not throw the finger across the screen
         val dt = ((now - lastDragNanos) / 1_000_000_000f).coerceIn(0f, MAX_DRAG_STEP_S)
         lastDragNanos = now
 
-        val mag = hypot(lx, ly)
-        val deadzone = cfg.deadzone
         if (mag <= deadzone) return
         val outer = cfg.outerDeadzone.coerceIn(deadzone + 0.05f, 1.0f)
         val tilt = ((mag - deadzone) / (outer - deadzone)).coerceIn(0f, 1f)
@@ -241,8 +262,10 @@ class MovementProcessor(
         }
     }
 
-    fun release() {
+    /** [afterReset]: drag mode keeps the finger up until the stick moves, instead of the next frame. */
+    fun release(afterReset: Boolean = false) {
         synchronized(this) {
+            if (afterReset) waitForInput = true
             if (isActive) {
                 val cfg = config
                 val screenW = injector.screenWidth
@@ -253,6 +276,8 @@ class MovementProcessor(
                 } else {
                     injector.touchUp(POINTER_JOYSTICK, cfg.centerX * screenW, cfg.centerY * screenH)
                 }
+                // A lifted joystick finger leaves no drag position: drag starts on the centre again
+                if (!dragOwnsTouch) dragX = -1f
                 isActive = false
                 ditherPhase = 0f
                 isJigglingActive = false

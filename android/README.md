@@ -58,7 +58,7 @@ Grâce à l'intégration de **Shizuku**, l'application injecte des événements 
 - Volet latéral discret sur le bord de l'écran avec intégration propre `WindowInsetsController` (Android 11+).
 - Éditeur plein écran par-dessus le jeu avec glisser-déposer des boutons et calibration visuelle en temps réel.
 - **Combos 2 boutons** (`R1+X`) assignables depuis l'éditeur : maintenir le modificateur, appuyer le déclencheur, relâcher.
-- **Curseur virtuel (`L3+R3`)** : pointeur à l'écran déplacé au stick, `A` tape/glisse, `B` quitte, vitesse réglable au D-pad (0.25x–5x) ou depuis l'éditeur de profil, et enregistrée par profil.
+- **Curseur virtuel (`L3+R3`)** : pointeur à l'écran déplacé au stick, `A` tape/glisse, `B` quitte, vitesse réglable au D-pad (0.25x–5x) ou depuis l'éditeur de profil, et enregistrée par profil. `L3+R3`, `A` et `B` sont les réglages par défaut : chaque profil peut choisir deux autres boutons pour le raccourci (ou le couper) et d'autres boutons pour taper et quitter.
 
 ---
 

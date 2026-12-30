@@ -192,6 +192,32 @@ class DualSenseMappingTest {
     }
 
     @Test
+    fun createStaysDownWhileSelectOrBackIsStillHeld() {
+        val select = DualSenseMapping.BTN_SELECT
+        // SELECT and BACK both press Create: releasing one while the other is held sends nothing
+        assertNull(DualSenseMapping.buttonEvents("BUTTON_BACK", false, setOf("BUTTON_SELECT")))
+        assertNull(DualSenseMapping.buttonEvents("BUTTON_SELECT", false, setOf("BUTTON_BACK", "BUTTON_A")))
+        // The last one released lets go of Create
+        assertArrayEquals(intArrayOf(EV_KEY, select, 0), DualSenseMapping.buttonEvents("BUTTON_SELECT", false, emptySet()))
+        assertArrayEquals(intArrayOf(EV_KEY, select, 0), DualSenseMapping.buttonEvents("BUTTON_BACK", false, setOf("BUTTON_A")))
+        // Other buttons are untouched by it
+        assertArrayEquals(intArrayOf(EV_KEY, DualSenseMapping.BTN_SOUTH, 0), DualSenseMapping.buttonEvents("BUTTON_A", false, setOf("BUTTON_SELECT")))
+    }
+
+    @Test
+    fun onlyOurOwnVirtualPadCountsAsRegistered() {
+        val vid = DualSenseMapping.VENDOR_ID
+        val pid = DualSenseMapping.PRODUCT_ID
+        assertTrue("ours", DualSenseMapping.isOurVirtualPad(vid, pid, DualSenseMapping.NAME))
+        // A real DualSense plugged in during the wait must not pass for ours
+        assertFalse("real DualSense, Bluetooth", DualSenseMapping.isOurVirtualPad(vid, pid, "DualSense Wireless Controller"))
+        assertFalse("real DualSense, USB", DualSenseMapping.isOurVirtualPad(vid, pid, "Sony Interactive Entertainment DualSense Wireless Controller"))
+        assertFalse("no name", DualSenseMapping.isOurVirtualPad(vid, pid, null))
+        assertFalse("DualShock 4 v2", DualSenseMapping.isOurVirtualPad(vid, 0x09cc, DualSenseMapping.NAME))
+        assertFalse("other vendor", DualSenseMapping.isOurVirtualPad(0x045e, pid, DualSenseMapping.NAME))
+    }
+
+    @Test
     fun theVirtualPadIsOnlyNeededForANonPlayStationPad() {
         assertFalse("a real DualSense alone", DualSenseMapping.needsVirtualPad(listOf(0x054c)))
         assertFalse("no controller", DualSenseMapping.needsVirtualPad(emptyList()))

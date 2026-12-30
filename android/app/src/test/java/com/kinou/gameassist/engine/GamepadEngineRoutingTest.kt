@@ -373,6 +373,80 @@ class GamepadEngineRoutingTest {
         assertFalse(engine.isCursorMode)
     }
 
+    private fun clickBothSticks() {
+        engine.onRawButtonDown("BUTTON_THUMBL")
+        engine.onRawButtonDown("BUTTON_THUMBR")
+        engine.onRawButtonUp("BUTTON_THUMBL")
+        engine.onRawButtonUp("BUTTON_THUMBR")
+    }
+
+    @Test
+    fun changingTheClickButtonLiftsATouchInProgress() {
+        load()
+        useCursorSettings(CursorShortcut.DEFAULT)
+        clickBothSticks()
+        engine.onRawButtonDown("BUTTON_A")
+        assertTrue(engine.isCursorTouching)
+
+        // A profile with another click button arrives while A is held: A's release is not seen
+        useCursorSettings(CursorShortcut.DEFAULT, click = "BUTTON_R2")
+        engine.onRawButtonUp("BUTTON_A")
+
+        assertFalse(engine.isCursorTouching)
+    }
+
+    @Test
+    fun aButtonThatBothClicksAndExitsLeavesCursorMode() {
+        load()
+        useCursorSettings(CursorShortcut.DEFAULT, click = "BUTTON_A", exit = "BUTTON_A")
+        clickBothSticks()
+
+        engine.onRawButtonDown("BUTTON_A")
+
+        assertFalse(engine.isCursorMode)
+        assertFalse(engine.isCursorTouching)
+    }
+
+    @Test
+    fun unknownButtonNamesFromAFileFallBackToTheDefaults() {
+        load(button("BUTTON_THUMBL", 0.60f), button("BUTTON_FOO", 0.70f))
+        useCursorSettings(listOf("BUTTON_THUMBL", "BUTTON_FOO"), click = "BUTTON_FOO", exit = "DPAD_UP")
+
+        engine.onRawButtonDown("BUTTON_THUMBL")
+        engine.onRawButtonDown("BUTTON_FOO")
+        assertFalse("an unknown button makes no shortcut", engine.isCursorMode)
+        engine.onRawButtonUp("BUTTON_FOO")
+        engine.onRawButtonUp("BUTTON_THUMBL")
+
+        useCursorSettings(CursorShortcut.DEFAULT, click = "BUTTON_FOO", exit = "DPAD_UP")
+        clickBothSticks()
+        engine.onRawButtonDown("BUTTON_A")
+        assertTrue("A clicks", engine.isCursorTouching)
+        engine.onRawButtonUp("BUTTON_A")
+        engine.onRawButtonDown("BUTTON_B")
+        assertFalse("B leaves", engine.isCursorMode)
+    }
+
+    @Test
+    fun aShortcutWithoutSelectKeepsSelectHeld() {
+        val switches = mutableListOf<Boolean>()
+        load(button("BUTTON_A", 0.60f), button("BUTTON_B", 0.70f))
+        engine.onHotSwitchProfile = { switches += it }
+        useCursorSettings(listOf("BUTTON_A", "BUTTON_B"))
+
+        engine.onRawButtonDown("BUTTON_SELECT")
+        repeat(2) {
+            engine.onRawButtonDown("BUTTON_A")
+            engine.onRawButtonDown("BUTTON_B")
+            engine.onRawButtonUp("BUTTON_B")
+            engine.onRawButtonUp("BUTTON_A")
+        }
+        assertFalse(engine.isCursorMode)
+
+        engine.onRawButtonDown("DPAD_UP")
+        assertEquals("Select is still held: Select + D-pad switches profile", listOf(true), switches)
+    }
+
     @Test
     fun clickingBothSticksAgainLeavesCursorMode() {
         load()

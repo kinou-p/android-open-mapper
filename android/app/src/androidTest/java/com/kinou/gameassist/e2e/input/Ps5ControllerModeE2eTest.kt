@@ -26,6 +26,7 @@ import java.util.Collections
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +69,21 @@ class Ps5ControllerModeE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGa
         override fun destroy() {
             runCatching { input.close() }
             runCatching { output.close() }
+        }
+    }
+
+    /** A `uinput` that has already exited (no /dev/uinput access): it says so, like a real Process. */
+    private class ExitedProcess : Process() {
+        @Volatile var endedAt = 0L // when the engine gave up on it and tore it down
+        override fun getInputStream(): InputStream = ByteArrayInputStream(ByteArray(0))
+        override fun getOutputStream(): OutputStream = object : OutputStream() {
+            override fun write(b: Int) = Unit // the register command, sent before the exit is noticed
+        }
+        override fun getErrorStream(): InputStream = ByteArrayInputStream(ByteArray(0))
+        override fun waitFor(): Int = 1
+        override fun exitValue(): Int = 1
+        override fun destroy() {
+            if (endedAt == 0L) endedAt = System.currentTimeMillis()
         }
     }
 
@@ -184,9 +200,13 @@ class Ps5ControllerModeE2eTest : GameE2eTest<TapGameActivity, TapGameView>(TapGa
     @Test
     fun whenUinputExitsAtOnceTheRealPadStillTapsTheGame() {
         // A process that ends right away, like `uinput` without access to /dev/uinput
-        VirtualDualSense.processSpawner = { RwShellProcess(arrayOf("true")) }
+        val uinput = ExitedProcess()
+        var spawnedAt = 0L
+        VirtualDualSense.processSpawner = { spawnedAt = System.currentTimeMillis(); uinput }
         val (xbox, rig) = startPs5Mode(VirtualGamepad.Model.XBOX)
-        Thread.sleep(3500) // the engine waits up to 3 s for the DualSense before giving up
+        waitFor("the engine to give up on uinput") { uinput.endedAt != 0L }
+        // Seen as exited at once, not after the 3 s wait for a DualSense that never comes
+        assertTrue("gave up after ${uinput.endedAt - spawnedAt} ms", uinput.endedAt - spawnedAt < 1_500)
         assertTheRealPadStillTapsTheGame(xbox, rig)
         assertNull("no DualSense", dualSense())
     }

@@ -18,22 +18,39 @@ class MovementProcessorTest {
         )
 
         val events = mutableListOf<TouchEvent>()
+        private val down = mutableSetOf<Int>()
+        /** Shizuku lost: touchDown injects nothing. */
+        var injectionFails = false
+        /** Runs inside touchDown, before the finger is down (another thread acting meanwhile). */
+        var duringTouchDown: (() -> Unit)? = null
 
         init {
             screenWidth = 2400
             screenHeight = 1080
         }
 
+        override fun isPointerDown(pointerId: Int) = pointerId in down
+
         override fun touchDown(pointerId: Int, x: Float, y: Float, pressure: Float?) {
+            duringTouchDown?.invoke()
+            if (injectionFails) return
+            down += pointerId
             events.add(TouchEvent("DOWN", pointerId, x, y))
         }
 
         override fun touchMove(pointerId: Int, x: Float, y: Float, pressure: Float?) {
+            if (pointerId !in down) return
             events.add(TouchEvent("MOVE", pointerId, x, y))
         }
 
         override fun touchUp(pointerId: Int, x: Float?, y: Float?) {
+            if (!down.remove(pointerId)) return
             events.add(TouchEvent("UP", pointerId, x ?: 0f, y ?: 0f))
+        }
+
+        override fun resetAllPointers() {
+            if (down.isNotEmpty()) events.add(TouchEvent("CANCEL", -1, 0f, 0f))
+            down.clear()
         }
     }
 
@@ -241,13 +258,18 @@ class MovementProcessorTest {
 
     @Test
     fun dragModeMovesTheFingerBySpeedTimesTime() {
-        startDrag(speed = 2f)
-        dragFrames(1f, 0f, 50) // 0.5 s fully tilted
+        // 0.25 s fully tilted: 400 px at speed 1 (1600 px/s), from x = 480
+        mapOf(0.5f to 680f, 1f to 880f, 3f to 1680f).forEach { (speed, expectedX) ->
+            setUp()
+            now = 0L
+            startDrag(speed)
+            dragFrames(1f, 0f, 25)
 
-        val last = injector.events.last()
-        assertEquals("MOVE", last.type)
-        assertEquals(0.20f * 2400 + MovementProcessor.DRAG_PX_PER_SEC * 2f * 0.5f, last.x, 1f)
-        assertEquals(0.80f * 1080, last.y, 0.01f)
+            val last = injector.events.last()
+            assertEquals("MOVE", last.type)
+            assertEquals("x at speed $speed", expectedX, last.x, 1f)
+            assertEquals(0.80f * 1080, last.y, 0.01f)
+        }
     }
 
     @Test
@@ -275,15 +297,87 @@ class MovementProcessorTest {
     @Test
     fun afterAPauseTheDragStartsAgainWhereItWasLifted() {
         startDrag()
-        dragFrames(1f, 0f, 30)
+        dragFrames(1f, -1f, 30)
         processor.release()
         val lifted = injector.events.last()
 
         processor.process(0f, 0f)
 
         assertEquals("UP", lifted.type)
+        assertNotEquals("it moved up before the lift", 0.80f * 1080, lifted.y, 1f)
         val down = injector.events.last()
         assertEquals("DOWN", down.type)
         assertEquals(lifted.x, down.x, 0.01f)
+        assertEquals(lifted.y, down.y, 0.01f)
+    }
+
+    @Test
+    fun afterAResetTheFingerStaysUpUntilTheStickMoves() {
+        startDrag()
+        dragFrames(0f, 0f, 5)
+
+        injector.resetAllPointers()
+        processor.release(afterReset = true)
+        dragFrames(0f, 0f, 20)
+
+        assertEquals("no finger put back down with the stick at rest", 1, injector.events.count { it.type == "DOWN" })
+        assertFalse(injector.isPointerDown(MovementProcessor.POINTER_JOYSTICK))
+
+        dragFrames(1f, 0f, 1)
+        assertEquals("the stick puts it down again", 2, injector.events.count { it.type == "DOWN" })
+    }
+
+    @Test
+    fun aFailedTouchDownIsRetriedInsteadOfLeavingTheDragDead() {
+        injector.injectionFails = true
+        startDrag()
+        dragFrames(1f, 0f, 3)
+        assertTrue(injector.events.isEmpty())
+
+        injector.injectionFails = false
+        dragFrames(1f, 0f, 10)
+
+        assertEquals("DOWN", injector.events.first().type)
+        assertEquals("MOVE", injector.events.last().type)
+        assertTrue("the finger was dragged right", injector.events.last().x > 0.20f * 2400)
+    }
+
+    @Test
+    fun aResetDuringTheDragTouchDownDoesNotLeaveAFingerHeld() {
+        startDrag()
+        injector.resetAllPointers()
+        processor.release()
+        injector.events.clear()
+
+        // The controller disconnects on another thread while the engine frame is putting the
+        // finger down: the reset must wait for the frame, then lift that finger.
+        var reset: Thread? = null
+        injector.duringTouchDown = {
+            injector.duringTouchDown = null
+            reset = Thread {
+                injector.resetAllPointers()
+                processor.release(afterReset = true)
+            }.apply { start(); join(300) }
+        }
+        dragFrames(0f, 0f, 1)
+        reset!!.join(2000)
+        dragFrames(0f, 0f, 10)
+
+        assertFalse("no finger left down after the reset", injector.isPointerDown(MovementProcessor.POINTER_JOYSTICK))
+    }
+
+    @Test
+    fun switchingFromJoystickToDragGoesOnFromTheJoystickFinger() {
+        processor.clock = { now }
+        processor.process(1f, 0f) // joystick finger pushed right of the centre
+        val joystickFinger = injector.events.last()
+
+        config.mode = MovementMode.DRAG
+        dragFrames(1f, 0f, 2)
+
+        val dragged = injector.events.last()
+        assertEquals("MOVE", dragged.type)
+        assertEquals("no jump to the screen edge", joystickFinger.x + 16f, dragged.x, 1f)
+        assertEquals(joystickFinger.y, dragged.y, 0.01f)
     }
 }

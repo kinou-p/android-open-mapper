@@ -8,6 +8,7 @@ import com.kinou.gameassist.data.model.ButtonMode
 import com.kinou.gameassist.data.model.ButtonRole
 import com.kinou.gameassist.data.model.CameraConfig
 import com.kinou.gameassist.data.model.GameProfile
+import com.kinou.gameassist.data.model.JoystickConfig
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -167,6 +168,25 @@ class ProfileRepositoryTest {
         assertEquals("NaN falls back to the default", 1.0f, sanitized(Float.NaN), 0.001f)
         assertEquals("huge is clamped to the slider max", 5.0f, sanitized(100.0f), 0.001f)
         assertEquals("below the slider min is clamped up", 0.2f, sanitized(0.05f), 0.001f)
+    }
+
+    @Test
+    fun testDragSpeedIsBoundedOnImport() {
+        fun sanitized(value: Float): Float {
+            val profile = GameProfile(
+                id = "drag_speed",
+                name = "Drag",
+                joystick = JoystickConfig(dragSpeed = value)
+            )
+            ProfileRepository.validateAndSanitizeProfile(profile, "Custom Profile")
+            return profile.joystick.dragSpeed
+        }
+
+        assertEquals("above the editor max is clamped to 4x", 4.0f, sanitized(10.0f), 0.001f)
+        assertEquals("below the editor min is clamped to 0.25x", 0.25f, sanitized(0.1f), 0.001f)
+        assertEquals("negative is clamped to 0.25x", 0.25f, sanitized(-1.0f), 0.001f)
+        assertEquals("NaN falls back to the default", 1.0f, sanitized(Float.NaN), 0.001f)
+        assertEquals("a valid speed is kept", 2.5f, sanitized(2.5f), 0.001f)
     }
 
     @Test
@@ -343,6 +363,20 @@ class ProfileRepositoryTest {
         val saved = repo.saveProfile(GameProfile(id = "unwritable", name = "Save Failure"))
 
         assertFalse(saved)
+    }
+
+    @Test
+    fun anImportedProfileNeverTurnsOnPs5ControllerMode() {
+        val repo = ProfileRepository(TestContext(tempFolder.newFolder("import_ps5")))
+        val shared = GameProfile(id = "shared_ps5", name = "Shared")
+        shared.settings.ps5ControllerMode = true
+        shared.settings.cursorSpeed = 1.5f
+
+        val imported = repo.importProfileFromJson(repo.exportProfileToJson(shared))!!
+
+        assertFalse("only the user turns it on", imported.settings.ps5ControllerMode)
+        assertFalse("saved off too", repo.getProfile(imported.id)!!.settings.ps5ControllerMode)
+        assertEquals("other settings kept", 1.5f, imported.settings.cursorSpeed, 0f)
     }
 
     @Test

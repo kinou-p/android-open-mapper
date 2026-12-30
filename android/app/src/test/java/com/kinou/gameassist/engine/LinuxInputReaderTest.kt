@@ -526,6 +526,37 @@ class LinuxInputReaderTest {
     }
 
     @Test
+    fun ps5Mode_aPlayStationPadWithoutAVendorIdIsStillLeftAlone() {
+        fun node(vendorId: Int?, layout: ControllerLayoutType) =
+            GamepadNodeInfo("/dev/input/event5", "pad", layout, StickRangeMode.AUTO, isBluetooth = true, vendorId = vendorId)
+
+        assertTrue("Sony vendor", LinuxInputReader.passesThrough(node(0x054c, ControllerLayoutType.GENERIC_BLUETOOTH), true))
+        // No vendor in the listing: the name-based PlayStation layout decides
+        assertTrue(LinuxInputReader.passesThrough(node(null, ControllerLayoutType.PLAYSTATION_HID_DRIVER), true))
+        assertTrue(LinuxInputReader.passesThrough(node(null, ControllerLayoutType.PLAYSTATION), true))
+        assertFalse("unknown Xbox-like pad is read", LinuxInputReader.passesThrough(node(null, ControllerLayoutType.XBOX_BLUETOOTH), true))
+        // A known vendor wins over the name
+        assertFalse("Xbox vendor", LinuxInputReader.passesThrough(node(0x045e, ControllerLayoutType.PLAYSTATION), true))
+        assertFalse("mode off", LinuxInputReader.passesThrough(node(0x054c, ControllerLayoutType.PLAYSTATION_HID_DRIVER), false))
+    }
+
+    @Test
+    fun ps5Mode_noGeteventFallbackWhileAPlayStationPadIsListed() {
+        // `getevent -q` reads every device: it would read the PlayStation pad discovery missed
+        assertFalse(LinuxInputReader.mayReadEveryDevice(nodesFound = false, passThroughSonyPads = true, sonyPadListed = true))
+        assertTrue("no PlayStation pad", LinuxInputReader.mayReadEveryDevice(nodesFound = false, passThroughSonyPads = true, sonyPadListed = false))
+        assertTrue("mode off: as before", LinuxInputReader.mayReadEveryDevice(nodesFound = false, passThroughSonyPads = false, sonyPadListed = true))
+        assertFalse("nodes found, all passed through", LinuxInputReader.mayReadEveryDevice(nodesFound = true, passThroughSonyPads = true, sonyPadListed = false))
+    }
+
+    @Test
+    fun theGrabbingReadersRefusedGrabIsRecognised() {
+        assertTrue(LinuxInputReader.isGrabFailure("EVIOCGRAB failed: android.system.ErrnoException: ioctl failed: EBUSY"))
+        assertFalse(LinuxInputReader.isGrabFailure("EVIOCGRAB ok"))
+        assertFalse(LinuxInputReader.isGrabFailure(""))
+    }
+
+    @Test
     fun testAxisRouting_EveryLayoutRoutesLeftStickHatAndUnknownCode() {
         ControllerLayoutType.values().forEach { layout ->
             assertEquals("LX for $layout", AxisTarget.LEFT_X, LinuxInputReader.axisTarget(layout, 0x0000))

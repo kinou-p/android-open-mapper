@@ -43,6 +43,9 @@ class ButtonProcessor(
         /** With vibration on short taps only, a button held longer than this goes quiet. */
         const val TAP_RUMBLE_NANOS = 400_000_000L
 
+        /** Continuous firing rumble cadence: 110 ms (~545 RPM tactile recoil). */
+        const val RECOIL_INTERVAL_NANOS = 110_000_000L
+
         /**
          * The rumble [btn] plays after being held [heldNanos]: its own vibrate setting first,
          * then the profile's.
@@ -140,8 +143,20 @@ class ButtonProcessor(
     @Volatile private var aimButtonIds: Set<String> = emptySet()
     @Volatile private var silentButtonIds: Set<String> = emptySet()
     @Volatile private var tapRumbleButtonIds: Set<String> = emptySet()
-    // When each button was last pressed (System.nanoTime), for vibration on short taps only
-    private val pressedAtNanos = ConcurrentHashMap<String, Long>()
+    // Buttons physically held on the controller, with when they were pressed (System.nanoTime).
+    // Kept until the button is released, even after a TAP touch has already ended.
+    private val heldSinceNanos = ConcurrentHashMap<String, Long>()
+    // Last continuous firing rumble, read and written by the engine loop only
+    private var lastRecoilNanos = 0L
+
+    /** Plays a rumble on the controller. Tests replace it to record what plays. */
+    internal var playRumble: (PressRumble) -> Unit = { kind ->
+        when (kind) {
+            PressRumble.FIRE -> hapticManager?.playFireHaptic(intensity = settings.hapticIntensity)
+            PressRumble.RELOAD -> hapticManager?.playReloadHaptic(intensity = settings.hapticIntensity)
+            PressRumble.NONE -> {}
+        }
+    }
 
     // Held MOBA buttons in press order: the last one follows the right stick.
     // Mutated under lock only; aimActive is read lock-free by the engine loop.
@@ -197,6 +212,7 @@ class ButtonProcessor(
                     activeTapCount.decrementAndGet()
                 }
             }
+            heldSinceNanos.keys.retainAll(newIds)
             val removedRapidJobs = activeRapidFireJobs.keys.filter { it !in newIds }
             for (id in removedRapidJobs) {
                 activeRapidFireJobs.remove(id)?.cancel()
@@ -302,12 +318,8 @@ class ButtonProcessor(
 
             // Trigger haptic feedback for Fire and Reload actions
             val pressedAt = System.nanoTime()
-            pressedAtNanos[btn.id] = pressedAt
-            when (pressRumble(btn, settings)) {
-                PressRumble.FIRE -> hapticManager?.playFireHaptic(intensity = settings.hapticIntensity)
-                PressRumble.RELOAD -> hapticManager?.playReloadHaptic(intensity = settings.hapticIntensity)
-                PressRumble.NONE -> {}
-            }
+            heldSinceNanos[btn.id] = pressedAt
+            playRumble(pressRumble(btn, settings))
 
             val mode = (btn.mode as ButtonMode?) ?: ButtonMode.HOLD
 
@@ -355,7 +367,7 @@ class ButtonProcessor(
 
                             injector.touchDown(assignedPid, tx, ty)
                             if (pressRumble(btn, settings, System.nanoTime() - pressedAt) == PressRumble.FIRE) {
-                                hapticManager?.playFireHaptic(intensity = settings.hapticIntensity)
+                                playRumble(PressRumble.FIRE)
                             }
 
                             val actualDownMs = ((downNanos / 1_000_000L) + Random.nextLong(-4, 5)).coerceAtLeast(15L)
@@ -476,6 +488,7 @@ class ButtonProcessor(
         if (matchedButtons.isEmpty()) return
 
         for (btn in matchedButtons) {
+            heldSinceNanos.remove(btn.id)
             if (btn.role == ButtonRole.AIM_JOYSTICK) {
                 aimUp(btn)
                 continue
@@ -586,6 +599,7 @@ class ButtonProcessor(
                 injector.touchUp(pid, tx, ty)
             }
             activePointers.clear()
+            heldSinceNanos.clear()
             freePointers.clear()
             freePointers.addAll(POINTER_BUTTON_START until MAX_POINTERS)
             activeFireCount.set(0)
@@ -636,15 +650,37 @@ class ButtonProcessor(
     fun isFireActive(): Boolean = activeFireCount.get() > 0
 
     /**
-     * A held button has its vibration off, or on short taps only and is held past that: the
-     * firing rumble stays quiet while it is down.
+     * The firing rumble stays quiet while every fire button held on the controller is quiet: its
+     * vibration is off, or on short taps only and it is held past that. A held fire button that
+     * still vibrates keeps the rumble on.
      */
     fun isRumbleMuted(nowNanos: Long): Boolean {
         val silent = silentButtonIds
         val taps = tapRumbleButtonIds
         if (silent.isEmpty() && taps.isEmpty()) return false
-        return activePointers.keys.any { id ->
-            id in silent || (id in taps && nowNanos - (pressedAtNanos[id] ?: nowNanos) > TAP_RUMBLE_NANOS)
+        val fire = fireButtonIds
+        var quiet = false
+        for ((id, since) in heldSinceNanos) {
+            if (id !in fire) continue
+            if (id !in silent && !(id in taps && nowNanos - since > TAP_RUMBLE_NANOS)) return false
+            quiet = true
+        }
+        return quiet
+    }
+
+    /**
+     * Called every engine frame: plays the continuous firing rumble every [RECOIL_INTERVAL_NANOS]
+     * while [isFiring], unless the profile turns it off or [isRumbleMuted].
+     */
+    fun tickFiringRumble(isFiring: Boolean, nowNanos: Long) {
+        val s = settings
+        if (!isFiring || !s.hapticFeedback || !s.hapticFire || isRumbleMuted(nowNanos)) {
+            lastRecoilNanos = 0L
+            return
+        }
+        if (nowNanos - lastRecoilNanos >= RECOIL_INTERVAL_NANOS) {
+            lastRecoilNanos = nowNanos
+            playRumble(PressRumble.FIRE)
         }
     }
     fun isAdsActive(): Boolean = activeAdsCount.get() > 0
