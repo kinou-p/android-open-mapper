@@ -68,8 +68,8 @@ class GamepadEngine(
         injector.resetAllPointers()
         // After the reset, not before: the engine thread may put the joystick finger back down in
         // between (drag mode always holds one), and the reset would cancel it while the processor
-        // still thinks it is down. Released here, it goes down again on the next frame.
-        movementProcessor.release()
+        // still thinks it is down. Released here, it stays up until the stick moves again.
+        movementProcessor.release(afterReset = true)
     }
 
     private val deviceHotplugListener = object : InputManager.InputDeviceListener {

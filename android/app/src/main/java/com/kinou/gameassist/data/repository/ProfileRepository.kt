@@ -1,6 +1,7 @@
 package com.kinou.gameassist.data.repository
 
 import com.kinou.gameassist.engine.DeadzoneLimits
+import com.kinou.gameassist.engine.MovementProcessor
 import android.content.Context
 import androidx.core.util.AtomicFile
 import com.kinou.gameassist.data.model.*
@@ -73,6 +74,8 @@ class ProfileRepository internal constructor(context: Context) {
             if (!joy.deadzone.isFinite() || joy.deadzone < 0f) joy.deadzone = 0.10f else joy.deadzone = joy.deadzone.coerceIn(0.0f, DeadzoneLimits.MAX)
             if (!joy.outerDeadzone.isFinite() || joy.outerDeadzone <= 0f) joy.outerDeadzone = 0.95f else joy.outerDeadzone = joy.outerDeadzone.coerceIn(0.5f, 1.0f)
             if (!joy.sprintThreshold.isFinite()) joy.sprintThreshold = 0.82f else joy.sprintThreshold = joy.sprintThreshold.coerceIn(0.2f, 1.0f)
+            // Drag speed (#64): same range as the HUD editor's buttons, so the shown speed is the real one
+            if (!joy.dragSpeed.isFinite()) joy.dragSpeed = 1.0f else joy.dragSpeed = joy.dragSpeed.coerceIn(MovementProcessor.DRAG_SPEED_MIN, MovementProcessor.DRAG_SPEED_MAX)
 
             // Sanitize Camera
             val cam = p.camera
