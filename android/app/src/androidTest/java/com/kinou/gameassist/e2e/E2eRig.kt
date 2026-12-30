@@ -12,6 +12,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 /**
  * Runs the real [GamepadEngine] against a profile, with a [UiAutomationTouchInjector] and a
@@ -42,12 +44,11 @@ class E2eRig(profile: GameProfile, private val readController: Boolean = false) 
             // every input once; with it, a real gamepad would feed the engine. Stop it and let that
             // one reset happen now, so the scripted inputs below are never wiped.
             engine.linuxReader.stop()
-            Thread.sleep(READER_SETTLE_MS)
+            runBlocking { withTimeout(10_000) { engine.linuxReader.awaitStopped() } }
         }
     }
 
     private companion object {
-        const val READER_SETTLE_MS = 400L
         val SHIZUKU_SPAWNER = LinuxInputReader.processSpawner
     }
 

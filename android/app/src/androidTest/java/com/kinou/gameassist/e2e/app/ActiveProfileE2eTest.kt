@@ -94,6 +94,8 @@ class ActiveProfileE2eTest {
 
     private fun deleteThroughTheProfileManager() {
         rule.onAllNodesWithText(context.getString(R.string.nav_profiles)).onFirst().performClick()
+        // While the overlay starts, the app's screen can be gone for a moment
+        waitFor("the profile list") { runCatching { rule.onNode(hasScrollAction()).assertExists() }.isSuccess }
         rule.onNode(hasScrollAction()).performScrollToNode(hasText(custom.name))
         val actions = context.getString(R.string.profile_actions)
         rule.onNode((hasText(actions) or hasContentDescription(actions)) and hasAnySibling(hasText(custom.name))).performClick()

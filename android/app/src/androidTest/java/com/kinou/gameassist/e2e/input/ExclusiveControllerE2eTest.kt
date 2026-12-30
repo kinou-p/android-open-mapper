@@ -119,11 +119,14 @@ class ExclusiveControllerE2eTest {
                 n.addAndGet(r)
             }
         }
-        Thread.sleep(1500) // app_process start-up
+        // Its start-up takes seconds on a slow device: press until something arrives
+        waitFor("OpenMapper to take the controller", timeoutMs = 30_000) { press(); Thread.sleep(150); openMapperBytes.get() > 0 }
+        Thread.sleep(300)
         val seenBeforeGrab = gameSees.get()
+        val bytesBefore = openMapperBytes.get()
         repeat(3) { press(); Thread.sleep(150) }
 
-        waitFor("OpenMapper to receive the presses") { openMapperBytes.get() >= 3 * 4 * 24 }
+        waitFor("OpenMapper to receive the presses") { openMapperBytes.get() >= bytesBefore + 3 * 4 * 24 }
         Thread.sleep(300)
         assertEquals("the game saw nothing while OpenMapper held the controller", seenBeforeGrab, gameSees.get())
 
