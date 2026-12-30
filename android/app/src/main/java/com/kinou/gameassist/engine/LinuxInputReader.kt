@@ -741,6 +741,11 @@ class LinuxInputReader(
         synchronized(lifecycleLock) { stopLocked() }
     }
 
+    /** Waits until the stopped reader is really done, its last input reset included. For tests. */
+    internal suspend fun awaitStopped() {
+        readerJob?.join()
+    }
+
     private fun stopLocked() {
         generation++
         isRunning = false

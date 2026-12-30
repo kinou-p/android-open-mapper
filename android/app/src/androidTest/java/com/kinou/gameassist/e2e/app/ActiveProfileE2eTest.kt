@@ -94,6 +94,8 @@ class ActiveProfileE2eTest {
 
     private fun deleteThroughTheProfileManager() {
         rule.onAllNodesWithText(context.getString(R.string.nav_profiles)).onFirst().performClick()
+        // While the overlay starts, the app's screen can be gone for a moment
+        waitFor("the profile list") { runCatching { rule.onNode(hasScrollAction()).assertExists() }.isSuccess }
         rule.onNode(hasScrollAction()).performScrollToNode(hasText(custom.name))
         val actions = context.getString(R.string.profile_actions)
         rule.onNode((hasText(actions) or hasContentDescription(actions)) and hasAnySibling(hasText(custom.name))).performClick()
@@ -116,7 +118,8 @@ class ActiveProfileE2eTest {
     @Test
     fun aDeletedProfileIsNotUsedWhenTheOverlayRestarts() {
         startOverlay(custom.id)
-        waitFor("the overlay to run the custom profile") { OverlayService.activeProfileIdFlow.value == custom.id }
+        // Running, not only the profile: Android kills the app if a service is stopped before its notification is up
+        waitFor("the overlay to run the custom profile") { OverlayService.isServiceRunning && OverlayService.activeProfileIdFlow.value == custom.id }
         stopOverlay()
 
         deleteThroughTheProfileManager()

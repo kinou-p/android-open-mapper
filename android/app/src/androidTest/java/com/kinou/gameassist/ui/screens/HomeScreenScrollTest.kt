@@ -37,6 +37,8 @@ class HomeScreenScrollTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val launchText = context.getString(R.string.btn_launch_overlay)
     private val reportBugText = context.getString(R.string.home_report_bug)
+    // The beta channel switch is the last row under the actions
+    private val lastRowText = context.getString(R.string.update_beta_desc)
 
     private fun showHome(windowHeight: Dp) {
         rule.setContent {
@@ -76,8 +78,8 @@ class HomeScreenScrollTest {
 
         // The window is centered (it is taller than the device viewport), so compare with its own bounds
         val window = rule.onNodeWithTag(WINDOW_TAG).getUnclippedBoundsInRoot()
-        val bottom = rule.onNodeWithText(reportBugText, substring = true).getUnclippedBoundsInRoot().bottom
-        assertTrue("the last action should sit at the bottom of the window: ${window.bottom} vs $bottom", bottom > window.bottom - 40.dp)
-        assertTrue("the last action must stay inside the window: ${window.bottom} vs $bottom", bottom <= window.bottom)
+        val bottom = rule.onNodeWithText(lastRowText, substring = true).getUnclippedBoundsInRoot().bottom
+        assertTrue("the last row should sit at the bottom of the window: ${window.bottom} vs $bottom", bottom > window.bottom - 40.dp)
+        assertTrue("the last row must stay inside the window: ${window.bottom} vs $bottom", bottom <= window.bottom)
     }
 }
