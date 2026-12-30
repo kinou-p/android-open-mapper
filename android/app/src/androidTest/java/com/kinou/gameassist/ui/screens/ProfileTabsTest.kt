@@ -11,7 +11,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,13 +30,13 @@ class ProfileTabsTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    /** Which third of the tab row, counted from the left, has the line under it. */
-    private fun underlinedThirds(): List<Int> {
-        val pixels = rule.onRoot().captureToImage().toPixelMap()
-        return (0..2).filter { third ->
-            val x = pixels.width * (2 * third + 1) / 6
-            (0 until pixels.height).any { y -> pixels[x, y] == NeonCyan && pixels[x - 40, y] == NeonCyan && pixels[x + 40, y] == NeonCyan }
-        }
+    private val titles = listOf(R.string.tab_aim_title, R.string.tab_movement_title, R.string.tab_haptic_title)
+
+    /** The tabs with the line at their bottom edge, below the text, which has the same colour. */
+    private fun underlinedTabs(): List<Int> = titles.indices.filter { index ->
+        val pixels = rule.onNodeWithText(context.getString(titles[index])).captureToImage().toPixelMap()
+        val bottom = pixels.height * 9 / 10 until pixels.height
+        listOf(1, 2, 3).all { quarter -> bottom.any { y -> pixels[pixels.width * quarter / 4, y] == NeonCyan } }
     }
 
     @Test
@@ -50,12 +49,11 @@ class ProfileTabsTest {
             }
         }
 
-        listOf(R.string.tab_aim_title, R.string.tab_movement_title, R.string.tab_haptic_title).forEachIndexed { index, title ->
+        titles.forEachIndexed { index, title ->
             for (dir in LayoutDirection.entries) {
                 direction = dir
                 rule.onNodeWithText(context.getString(title)).performClick()
-                val expected = if (dir == LayoutDirection.Ltr) index else 2 - index
-                assertEquals("tab $index in $dir", listOf(expected), underlinedThirds())
+                assertEquals("tab $index in $dir", listOf(index), underlinedTabs())
             }
         }
     }
