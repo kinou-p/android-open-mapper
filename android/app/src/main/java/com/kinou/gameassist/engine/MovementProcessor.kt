@@ -35,7 +35,7 @@ class MovementProcessor(
     private var lastDragNanos = 0L
     // False while the held finger was put down by joystick mode: drag mode then goes on from there
     private var dragOwnsTouch = false
-    // After a reset (controller lost) drag mode waits for the stick before putting a finger down
+    // Once the controller is lost, drag mode waits for the stick before putting a finger down
     private var waitForInput = false
     @Volatile private var ditherPhase = 0f
 
@@ -262,10 +262,10 @@ class MovementProcessor(
         }
     }
 
-    /** [afterReset]: drag mode keeps the finger up until the stick moves, instead of the next frame. */
-    fun release(afterReset: Boolean = false) {
+    /** [controllerLost]: drag mode keeps the finger up until the stick moves, instead of the next frame. */
+    fun release(controllerLost: Boolean = false) {
         synchronized(this) {
-            if (afterReset) waitForInput = true
+            if (controllerLost) waitForInput = true
             if (isActive) {
                 val cfg = config
                 val screenW = injector.screenWidth

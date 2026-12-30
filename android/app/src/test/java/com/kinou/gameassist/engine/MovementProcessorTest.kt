@@ -312,12 +312,13 @@ class MovementProcessorTest {
     }
 
     @Test
-    fun afterAResetTheFingerStaysUpUntilTheStickMoves() {
+    fun afterTheControllerIsLostTheFingerStaysUpUntilTheStickMoves() {
         startDrag()
         dragFrames(0f, 0f, 5)
 
         injector.resetAllPointers()
-        processor.release(afterReset = true)
+        processor.release(controllerLost = true)
+        processor.release() // the input reader restarts right after
         dragFrames(0f, 0f, 20)
 
         assertEquals("no finger put back down with the stick at rest", 1, injector.events.count { it.type == "DOWN" })
@@ -325,6 +326,19 @@ class MovementProcessorTest {
 
         dragFrames(1f, 0f, 1)
         assertEquals("the stick puts it down again", 2, injector.events.count { it.type == "DOWN" })
+    }
+
+    @Test
+    fun aRoutineResetPutsTheFingerBackDownWithoutTheStick() {
+        // The input reader resets everything just after the start: drag mode must still hold its finger
+        startDrag()
+        dragFrames(0f, 0f, 5)
+
+        injector.resetAllPointers()
+        processor.release()
+        dragFrames(0f, 0f, 2)
+
+        assertTrue(injector.isPointerDown(MovementProcessor.POINTER_JOYSTICK))
     }
 
     @Test
@@ -356,7 +370,7 @@ class MovementProcessorTest {
             injector.duringTouchDown = null
             reset = Thread {
                 injector.resetAllPointers()
-                processor.release(afterReset = true)
+                processor.release(controllerLost = true)
             }.apply { start(); join(300) }
         }
         dragFrames(0f, 0f, 1)

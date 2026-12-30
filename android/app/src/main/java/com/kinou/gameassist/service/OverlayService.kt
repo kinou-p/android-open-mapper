@@ -242,7 +242,7 @@ class OverlayService : LifecycleService() {
 
                     InputDeviceCallbacks.handler.post {
                         if (isGamepadOrPeripheral || !engine.checkConnectedGamepads()) {
-                            engine.resetAllInputs()
+                            engine.resetAllInputs(controllerLost = true)
                             hapticManager.stopAllVibrations()
                         }
                     }
@@ -251,7 +251,7 @@ class OverlayService : LifecycleService() {
                     val state = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.ERROR)
                     if (state == android.bluetooth.BluetoothAdapter.STATE_OFF || state == android.bluetooth.BluetoothAdapter.STATE_TURNING_OFF) {
                         InputDeviceCallbacks.handler.post {
-                            engine.resetAllInputs()
+                            engine.resetAllInputs(controllerLost = true)
                             hapticManager.stopAllVibrations()
                         }
                     }
