@@ -67,7 +67,10 @@
     <string name="profiles_title">Administrador de Perfiles</string>
     <string name="btn_back">Volver</string>
     <string name="btn_import">Importar</string>
-    <string name="btn_export">Exportar</string>
+    <string name="btn_export">Exportar a archivo</string>
+    <string name="btn_share">Compartir</string>
+    <string name="btn_export_all">Exportar todos los perfiles (.zip)</string>
+    <string name="profiles_exported_toast">Todos los perfiles guardados en el archivo.</string>
     <string name="btn_duplicate">Duplicar</string>
     <string name="btn_delete">Eliminar</string>
     <string name="btn_rename">Renombrar</string>
@@ -103,7 +106,8 @@
     <string name="exclusive_controller_desc">Para juegos que también leen el mando por su cuenta (cámara invertida, entradas dobles). Mientras se mapea, solo OpenMapper recibe el mando y el juego solo ve toques. Déjalo desactivado para otros juegos. Mientras está activo, la pantalla de prueba del mando de la app no ve el mando.</string>
     <string name="tab_buttons_title">🎮 Botones</string>
     <string name="tab_haptic_title">📳 Háptica</string>
-    <string name="profile_copied_toast">¡Perfil copiado al portapapeles!</string>
+    <string name="profile_exported_toast">Perfil guardado en el archivo.</string>
+    <string name="profile_export_error">No se pudo exportar el perfil.</string>
     <string name="profile_deleted_toast">Perfil eliminado</string>
     <string name="profile_imported_toast">¡Perfil importado con éxito!</string>
     <string name="profile_import_error">¡Formato JSON no válido!</string>
@@ -113,7 +117,7 @@
     <string name="import_profile_desc">Pega abajo el código JSON de un perfil exportado:</string>
     <string name="btn_import_from_file">📁 Importar desde archivo</string>
     <string name="import_files_result">Importados %1$d de %2$d perfiles</string>
-    <string name="import_file_read_error">No se pudo leer el archivo. Elige un perfil de OpenMapper exportado (.json).</string>
+    <string name="import_file_read_error">No se pudo leer el archivo. Elige un perfil de OpenMapper exportado (.json o .zip).</string>
     <string name="buttons_count_configured">%1$d botones configurados</string>
     <string name="camera_section_title">Ajustes de Cámara</string>
     <string name="camera_section_desc">Sensibilidad, curva y asistencia de apuntado</string>

@@ -60,8 +60,11 @@
     <string name="btn_import">ייבוא</string>
     <string name="btn_import_from_file">📁 ייבוא מקובץ</string>
     <string name="import_files_result">יובאו %1$d מתוך %2$d פרופילים</string>
-    <string name="import_file_read_error">לא ניתן לקרוא את הקובץ. בחר פרופיל OpenMapper מיוצא (.json).</string>
-    <string name="btn_export">ייצוא</string>
+    <string name="import_file_read_error">לא ניתן לקרוא את הקובץ. בחר פרופיל OpenMapper מיוצא (.json או .zip).</string>
+    <string name="btn_export">ייצוא לקובץ</string>
+    <string name="btn_share">שיתוף</string>
+    <string name="btn_export_all">ייצוא כל הפרופילים (.zip)</string>
+    <string name="profiles_exported_toast">כל הפרופילים נשמרו בקובץ.</string>
     <string name="btn_duplicate">שכפול</string>
     <string name="btn_delete">מחיקה</string>
     <string name="btn_rename">שינוי שם</string>
@@ -97,7 +100,8 @@
     <string name="exclusive_controller_desc">למשחקים שקוראים גם בעצמם את הבקר (מצלמה הפוכה, קלט כפול). בזמן המיפוי רק OpenMapper מקבל את הבקר והמשחק רואה רק נגיעות. השאירו כבוי למשחקים אחרים. כשהאפשרות פעילה, מסך בדיקת הבקר של האפליקציה לא רואה את הבקר.</string>
     <string name="tab_buttons_title">🎮 מקשים</string>
     <string name="tab_haptic_title">📳 משוב רטט (Haptic)</string>
-    <string name="profile_copied_toast">הפרופיל הועתק ללוח הגזירים!</string>
+    <string name="profile_exported_toast">הפרופיל נשמר בקובץ.</string>
+    <string name="profile_export_error">לא ניתן לייצא את הפרופיל.</string>
     <string name="profile_deleted_toast">הפרופיל נמחק</string>
     <string name="profile_imported_toast">הפרופיל יובא בהצלחה!</string>
     <string name="profile_import_error">פורמט JSON לא תקין!</string>

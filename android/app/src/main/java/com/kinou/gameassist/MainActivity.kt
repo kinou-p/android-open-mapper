@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import com.kinou.gameassist.data.community.CommunityApiClient
 import com.kinou.gameassist.data.language.LanguageManager
@@ -172,7 +176,12 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             GameAssistTheme {
-                var currentScreen by remember { mutableStateOf(Screen.HOME) }
+                // Android can restart the activity while a file picker is open on top of the profiles screen: its
+                // answer (export, import) is lost unless that screen comes back. The others restart from Home.
+                val screenSaver = remember {
+                    Saver<Screen, Boolean>(save = { it == Screen.PROFILES }, restore = { if (it) Screen.PROFILES else Screen.HOME })
+                }
+                var currentScreen by rememberSaveable(stateSaver = screenSaver) { mutableStateOf(Screen.HOME) }
                 val profiles by repository.profilesFlow.collectAsState()
                 var selectedProfile by remember { mutableStateOf<GameProfile?>(null) }
                 var editTargetProfile by remember { mutableStateOf<GameProfile?>(null) }
@@ -387,16 +396,18 @@ class MainActivity : AppCompatActivity() {
                                         OverlayService.updateLiveProfile(created)
                                     }
                                 },
-                                onImportProfile = { json, onResult ->
+                                onImportProfiles = { jsons, onDone ->
                                     lifecycleScope.launch {
-                                        val imp = repository.importProfileFromJsonAsync(json)
-                                        if (imp != null) {
-                                            selectedProfile = imp
-                                            OverlayService.updateLiveProfile(imp)
-                                            onResult(true)
-                                        } else {
-                                            onResult(false)
+                                        // Finishes even if Android restarts the screen: no half-imported backup
+                                        val imported = withContext(NonCancellable) {
+                                            jsons.mapNotNull { repository.importProfileFromJsonAsync(it) }
                                         }
+                                        // A backup of many profiles must not change the one in use
+                                        if (jsons.size == 1) imported.firstOrNull()?.let {
+                                            selectedProfile = it
+                                            OverlayService.updateLiveProfile(it)
+                                        }
+                                        onDone(imported.size)
                                     }
                                 },
                                 onBack = { currentScreen = Screen.HOME }
