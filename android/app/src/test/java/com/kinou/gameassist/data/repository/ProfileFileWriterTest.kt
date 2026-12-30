@@ -62,4 +62,25 @@ class ProfileFileWriterTest {
     fun aPlainJsonFileIsStillReadAsOneProfile() {
         assertEquals(listOf("{}"), ProfileFileReader.readProfiles(ByteArrayInputStream("{}".toByteArray())))
     }
+
+    @Test
+    fun aBackupOfManyProfilesIsReadWhole() {
+        val zip = ProfileFileWriter.zip(List(500) { "p$it" to "{}" })
+
+        assertEquals(List(500) { "{}" }, ProfileFileReader.readProfiles(ByteArrayInputStream(zip)))
+    }
+
+    @Test
+    fun aZipThatUnpacksToFarTooMuchIsLeftAndReported() {
+        val zip = ProfileFileWriter.zip(listOf("good" to "{}", "huge" to "x".repeat(30_000_000), "after" to "{}"))
+
+        assertEquals(listOf("{}", null, null), ProfileFileReader.readProfiles(ByteArrayInputStream(zip)))
+    }
+
+    @Test
+    fun aZipWithFarTooManyFilesIsLeftAndReported() {
+        val zip = ProfileFileWriter.zip(List(2_001) { "p$it" to "{}" })
+
+        assertEquals(List(2_000) { "{}" } + null, ProfileFileReader.readProfiles(ByteArrayInputStream(zip)))
+    }
 }

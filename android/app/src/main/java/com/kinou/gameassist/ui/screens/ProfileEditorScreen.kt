@@ -62,7 +62,7 @@ fun ProfileEditorScreen(
     onDeleteProfile: (String) -> Unit,
     onDuplicateProfile: (GameProfile) -> Unit,
     onCreateProfile: ((name: String, targetPackage: String, layout: StarterLayout) -> Unit)? = null,
-    onImportProfile: (String, (Boolean) -> Unit) -> Unit,
+    onImportProfiles: (jsons: List<String>, onDone: (imported: Int) -> Unit) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -84,16 +84,7 @@ fun ProfileEditorScreen(
                 }
             }
             val readable = found.filterNotNull()
-            var imported = 0
-            // One at a time: imports never overlap
-            fun importNext(index: Int) {
-                if (index < readable.size) {
-                    onImportProfile(readable[index]) { ok ->
-                        if (ok) imported++
-                        importNext(index + 1)
-                    }
-                    return
-                }
+            onImportProfiles(readable) { imported ->
                 val message = when {
                     readable.isEmpty() -> context.getString(R.string.import_file_read_error)
                     imported == found.size && imported == 1 -> context.getString(R.string.profile_imported_toast)
@@ -102,7 +93,6 @@ fun ProfileEditorScreen(
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 if (readable.isNotEmpty() && imported == found.size) showImportDialog = false
             }
-            importNext(0)
         }
     }
 
@@ -114,7 +104,9 @@ fun ProfileEditorScreen(
                 runCatching {
                     // All of it is ready before the file, maybe an older backup, is opened and emptied
                     val bytes = content(ProfileRepository.getInstance(context))
-                    runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) } }
+                    // Not opened: maybe an older backup that is still whole, so it is not deleted
+                    val output = context.contentResolver.openOutputStream(uri, "wt")!!
+                    runCatching { output.use { it.write(bytes) } }
                         .onFailure { runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) } }
                         .getOrThrow()
                 }.isSuccess
@@ -295,7 +287,8 @@ fun ProfileEditorScreen(
                     Button(
                         onClick = {
                             if (importJsonText.isNotBlank()) {
-                                onImportProfile(importJsonText.trim()) { ok ->
+                                onImportProfiles(listOf(importJsonText.trim())) { imported ->
+                                    val ok = imported == 1
                                     if (ok) {
                                         Toast.makeText(context, context.getString(R.string.profile_imported_toast), Toast.LENGTH_SHORT).show()
                                         showImportDialog = false

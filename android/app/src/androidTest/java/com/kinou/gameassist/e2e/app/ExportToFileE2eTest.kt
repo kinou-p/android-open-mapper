@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
@@ -53,9 +54,12 @@ class ExportToFileE2eTest {
     private val profile = Profiles.profile("e2e_export", List(50) { Profiles.button("e2e_${it}_" + "x".repeat(4_000), "BUTTON_A", 0.5f, 0.5f) })
         .copy(name = "E2E Export")
 
+    private lateinit var userProfiles: Set<String>
+
     @Before
     fun setUp() {
         Intents.init()
+        userProfiles = repository.getAllProfiles().map { it.id }.toSet()
         repository.saveProfile(profile)
         assertTrue("the profile is big", expectedJson().length > 150_000)
     }
@@ -64,7 +68,7 @@ class ExportToFileE2eTest {
     fun cleanUp() {
         Intents.release()
         target.delete()
-        repository.getAllProfiles().filter { it.name.startsWith("E2E") }.forEach { repository.deleteProfile(it.id) }
+        repository.getAllProfiles().filter { it.id !in userProfiles }.forEach { repository.deleteProfile(it.id) }
     }
 
     private fun expectedJson() = repository.exportProfileToJson(repository.getProfile(profile.id)!!)
@@ -112,6 +116,8 @@ class ExportToFileE2eTest {
     @Test
     fun theZipCanBeImportedBack() {
         val before = repository.getAllProfiles().size
+        val inUse = repository.getAllProfiles().first { it.id in userProfiles }.name
+        rule.onNodeWithText(inUse).performScrollTo().assertExists()
         target.writeBytes(ProfileFileWriter.zip(listOf(profile.name to expectedJson(), "E2E Two" to expectedJson())))
         intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(
             Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(target)))
@@ -122,6 +128,10 @@ class ExportToFileE2eTest {
         rule.onNodeWithText(text(R.string.btn_import_from_file)).performClick()
 
         waitFor("both profiles to be imported") { repository.getAllProfiles().size == before + 2 }
+        // The dialog closes when the import is done
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(text(R.string.btn_import_from_file)).fetchSemanticsNodes().isEmpty() }
+        rule.onAllNodesWithText(text(R.string.nav_home)).onFirst().performClick()
+        rule.onNodeWithText(inUse).performScrollTo().assertExists()
     }
 
     @Test
