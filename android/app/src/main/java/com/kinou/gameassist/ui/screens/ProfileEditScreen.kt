@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kinou.gameassist.R
 import com.kinou.gameassist.data.model.CameraMode
+import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GameProfile
 import com.kinou.gameassist.data.model.GyroActivation
 import com.kinou.gameassist.data.model.ResponseCurve
@@ -43,6 +44,7 @@ fun ProfileEditScreen(
     profile: GameProfile,
     liveRx: Float,
     liveRy: Float,
+    pressedButtons: List<String>,
     onSaveProfile: (GameProfile) -> Unit,
     onOpenVisualEditor: (GameProfile) -> Unit,
     onBack: () -> Unit
@@ -91,6 +93,11 @@ fun ProfileEditScreen(
     var jiggleSpeed by remember(profile.id) { mutableFloatStateOf(profile.joystick.jiggleSpeed) }
     // Vitesse du curseur virtuel (L3+R3) : même valeur que le D-pad en jeu, bornée par CursorSpeed.
     var cursorSpeed by remember(profile.id) { mutableFloatStateOf(CursorSpeed.coerce(profile.settings.cursorSpeed)) }
+    var cursorShortcut by remember(profile.id) { mutableStateOf(profile.settings.cursorShortcut) }
+    var cursorClickButton by remember(profile.id) { mutableStateOf(profile.settings.cursorClickButton) }
+    var cursorExitButton by remember(profile.id) { mutableStateOf(profile.settings.cursorExitButton) }
+    // The cursor button (its title) that takes the next button pressed on the controller
+    var learningTitle by remember(profile.id) { mutableStateOf<Int?>(null) }
     var aimRadius by remember(profile.id) { mutableFloatStateOf(AimSettings.coerceRadius(profile.settings.aimRadius)) }
     var aimDeadzone by remember(profile.id) { mutableFloatStateOf(AimSettings.coerceDeadzone(profile.settings.aimDeadzone)) }
     var responseCurve by remember(profile.id) { mutableStateOf(profile.camera.responseCurve) }
@@ -281,36 +288,16 @@ fun ProfileEditScreen(
 
                         // Right stick: swipe camera or second joystick (twin-stick games, issue #29)
                         Text(stringResource(R.string.right_stick_mode_title), color = TextSecondary, fontSize = 13.sp)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
+                        ChoiceRow(
+                            options = listOf(
                                 CameraMode.SWIPE to stringResource(R.string.right_stick_mode_swipe),
                                 CameraMode.JOYSTICK to stringResource(R.string.right_stick_mode_joystick)
-                            ).forEach { (m, title) ->
-                                val active = cameraMode == m
-                                Button(
-                                    onClick = {
-                                        cameraMode = m
-                                        profile.camera.mode = m
-                                        onSave()
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (active) NeonCyan else DarkCardBorder
-                                    ),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        title,
-                                        color = if (active) DarkBackground else TextPrimary,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
+                            ),
+                            selected = cameraMode
+                        ) {
+                            cameraMode = it
+                            profile.camera.mode = it
+                            onSave()
                         }
                         if (cameraMode == CameraMode.JOYSTICK) {
                             Text(stringResource(R.string.right_stick_joystick_desc), color = TextSecondary, fontSize = 11.sp)
@@ -1099,6 +1086,61 @@ fun ProfileEditScreen(
                             onValueChangeFinished = { onSave() }
                         )
 
+                        // Games that use L3 + R3 themselves (GTA's focus) need another shortcut or none
+                        fun saveShortcut(buttons: List<String>) {
+                            cursorShortcut = buttons
+                            profile.settings.cursorShortcut = buttons
+                            onSave()
+                        }
+                        // Click and exit on one button would leave no way to click: they swap instead
+                        fun saveCursorButtons(click: String, exit: String) {
+                            cursorClickButton = click
+                            cursorExitButton = exit
+                            profile.settings.cursorClickButton = click
+                            profile.settings.cursorExitButton = exit
+                            onSave()
+                        }
+                        @Composable
+                        fun LearnTitle(title: Int, allowed: List<String>, onLearned: (String) -> Unit) = LearnButtonTitle(
+                            title = stringResource(title),
+                            learning = learningTitle == title,
+                            onLearningChange = { learningTitle = if (it) title else null },
+                            pressedButtons = pressedButtons,
+                            allowed = allowed,
+                            onLearned = onLearned
+                        )
+                        val shortcut = cursorShortcut.takeIf { CursorShortcut.buttons(it).isNotEmpty() }.orEmpty()
+                        StickSwitch(
+                            title = stringResource(R.string.cursor_shortcut_title),
+                            description = stringResource(R.string.cursor_shortcut_desc),
+                            checked = shortcut.isNotEmpty()
+                        ) { saveShortcut(if (it) CursorShortcut.DEFAULT else emptyList()) }
+                        if (shortcut.isNotEmpty()) {
+                            val (first, second) = shortcut
+                            // Passed on as { saveFirst(it) }, not ::saveFirst: Compose sees every ::saveFirst as the
+                            // same function and would keep one that still knows the old buttons
+                            fun saveFirst(button: String) = saveShortcut(listOf(button, if (button == second) first else second))
+                            fun saveSecond(button: String) = saveShortcut(listOf(if (button == first) second else first, button))
+                            // Six per row so the labels fit; the second row never offers the first pick
+                            LearnTitle(R.string.cursor_shortcut_first, CursorShortcut.SHORTCUT_BUTTONS, { saveFirst(it) })
+                            CursorShortcut.SHORTCUT_BUTTONS.chunked(6).forEach { row ->
+                                ChoiceRow(row.map { it to CursorShortcut.label(it) }, selected = first, onSelect = { saveFirst(it) })
+                            }
+                            LearnTitle(R.string.cursor_shortcut_second, CursorShortcut.SHORTCUT_BUTTONS, { saveSecond(it) })
+                            (CursorShortcut.SHORTCUT_BUTTONS - first).chunked(6).forEach { row ->
+                                ChoiceRow(row.map { it to CursorShortcut.label(it) }, selected = second, onSelect = { saveSecond(it) })
+                            }
+                        }
+                        val cursorButtons = CursorShortcut.CURSOR_BUTTONS.map { it to CursorShortcut.label(it) }
+                        fun saveClick(button: String) =
+                            saveCursorButtons(click = button, exit = if (button == cursorExitButton) cursorClickButton else cursorExitButton)
+                        fun saveExit(button: String) =
+                            saveCursorButtons(click = if (button == cursorClickButton) cursorExitButton else cursorClickButton, exit = button)
+                        LearnTitle(R.string.cursor_click_title, CursorShortcut.CURSOR_BUTTONS, { saveClick(it) })
+                        ChoiceRow(cursorButtons, selected = cursorClickButton, onSelect = { saveClick(it) })
+                        LearnTitle(R.string.cursor_exit_title, CursorShortcut.CURSOR_BUTTONS, { saveExit(it) })
+                        ChoiceRow(cursorButtons, selected = cursorExitButton, onSelect = { saveExit(it) })
+
                         // MOBA aim buttons (role "Aim" in the HUD editor): drag range and stick deadzone.
                         HorizontalDivider(color = DarkCardBorder.copy(alpha = 0.5f), thickness = 1.dp)
                         Text(stringResource(R.string.moba_section_title), fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
@@ -1414,6 +1456,82 @@ fun ProfileEditScreen(
             }
         )
     }
+}
+
+/** One button per option on a row; the [selected] one is lit. */
+@Composable
+private fun <T> ChoiceRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        options.forEach { (value, title) ->
+            val active = selected == value
+            Button(
+                onClick = { onSelect(value) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (active) NeonCyan else DarkCardBorder
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    title,
+                    color = if (active) DarkBackground else TextPrimary,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                    fontSize = 11.sp
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Title of a button choice, with a "Press a button" button: while [learning], the next button pressed
+ * on the controller is the choice. Not a dialog: a dialog has its own window, which would get the
+ * controller's keys instead of the activity that fills [pressedButtons].
+ */
+@Composable
+private fun LearnButtonTitle(
+    title: String,
+    learning: Boolean,
+    onLearningChange: (Boolean) -> Unit,
+    pressedButtons: List<String>,
+    allowed: List<String>,
+    onLearned: (String) -> Unit
+) {
+    var refused by remember(learning) { mutableStateOf(false) }
+    val currentOnLearned by rememberUpdatedState(onLearned)
+    LaunchedEffect(learning) {
+        if (!learning) return@LaunchedEffect
+        // A button already held when learning starts does not count: it has to be pressed again
+        var held = pressedButtons.toSet()
+        snapshotFlow { pressedButtons.toList() }.collect { pressed ->
+            val new = pressed.firstOrNull { it !in held }
+            held = pressed.toSet()
+            when (new) {
+                null -> {}
+                in allowed -> {
+                    currentOnLearned(new)
+                    onLearningChange(false)
+                }
+                else -> refused = true
+            }
+        }
+    }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = { onLearningChange(!learning) }) {
+            Text(
+                stringResource(if (learning) R.string.learn_button_waiting else R.string.learn_button),
+                color = if (learning) NeonOrange else NeonCyan,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+            )
+        }
+    }
+    if (refused) Text(stringResource(R.string.learn_button_refused), color = NeonPink, fontSize = 11.sp)
 }
 
 /** On/off row for a stick mapping (left stick joystick, right stick camera); the whole row toggles. */

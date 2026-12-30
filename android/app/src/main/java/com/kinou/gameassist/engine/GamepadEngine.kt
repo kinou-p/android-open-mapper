@@ -7,6 +7,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import com.kinou.gameassist.data.model.CameraConfig
+import com.kinou.gameassist.data.model.CursorShortcut
 import com.kinou.gameassist.data.model.GamepadDetector
 import com.kinou.gameassist.data.model.GyroActivation
 import com.kinou.gameassist.data.model.GameProfile
@@ -142,6 +143,9 @@ class GamepadEngine(
         private const val CURSOR_POINTER = MovementProcessor.POINTER_JOYSTICK
         private const val CURSOR_BASE_PX_PER_SEC = 1400f
         private const val CURSOR_DEADZONE = 0.15f
+
+        // Held with the D-pad / L1 / R1, they switch profile
+        private val MODIFIER_BUTTONS = setOf("BUTTON_SELECT", "BUTTON_BACK", "BUTTON_START")
     }
 
     private val pressedRawButtons = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -162,9 +166,12 @@ class GamepadEngine(
     @Volatile private var isSelectHeld = false
 
     // Mode curseur (L3+R3) : le stick déplace un curseur, A tape à sa position, B quitte,
-    // D-pad haut/droite et bas/gauche règlent la vitesse.
+    // D-pad haut/droite et bas/gauche règlent la vitesse. Raccourci, A et B : réglages du profil.
     @Volatile var isCursorMode = false
         private set
+    @Volatile private var cursorShortcut = CursorShortcut.buttons(CursorShortcut.DEFAULT)
+    @Volatile private var cursorClickButton = "BUTTON_A"
+    @Volatile private var cursorExitButton = "BUTTON_B"
     @Volatile var cursorX = 0f
         private set
     @Volatile var cursorY = 0f
@@ -215,14 +222,12 @@ class GamepadEngine(
         }
         if (isInjectionSuspended) return
 
-        val otherStick = when (normalizedName) {
-            "BUTTON_THUMBL" -> "BUTTON_THUMBR"
-            "BUTTON_THUMBR" -> "BUTTON_THUMBL"
-            else -> null
-        }
-        if (otherStick != null && otherStick in pressedRawButtons) {
-            // L3+R3 : relâche l'action déjà déclenchée par le premier stick cliqué
-            buttonProcessor.onButtonUp(otherStick)
+        val shortcut = cursorShortcut
+        if (normalizedName in shortcut && pressedRawButtons.containsAll(shortcut)) {
+            // Cursor shortcut (L3+R3 by default): let go of what its other buttons already pressed.
+            // Its Select is not a modifier any more: its release may come in cursor mode, which skips it.
+            (shortcut - normalizedName).forEach { buttonProcessor.onButtonUp(it) }
+            if (shortcut.any { it in MODIFIER_BUTTONS }) isSelectHeld = false
             setCursorMode(!isCursorMode)
             return
         }
@@ -231,7 +236,7 @@ class GamepadEngine(
             return
         }
 
-        val isModifier = (normalizedName == "BUTTON_SELECT" || normalizedName == "BUTTON_BACK" || normalizedName == "BUTTON_START")
+        val isModifier = normalizedName in MODIFIER_BUTTONS
         if (isModifier) {
             isSelectHeld = true
             selectUsedInCombo = false
@@ -294,11 +299,11 @@ class GamepadEngine(
         }
 
         if (isCursorMode) {
-            if (normalizedName == "BUTTON_A") cursorTouchUp()
+            if (normalizedName == cursorClickButton) cursorTouchUp()
             return
         }
 
-        val isModifier = (normalizedName == "BUTTON_SELECT" || normalizedName == "BUTTON_BACK" || normalizedName == "BUTTON_START")
+        val isModifier = normalizedName in MODIFIER_BUTTONS
         if (isModifier) {
             isSelectHeld = false
             if (selectUsedInCombo) {
@@ -374,7 +379,9 @@ class GamepadEngine(
     private fun onCursorButtonDown(name: String) {
         var moved = false
         when (name) {
-            "BUTTON_A" -> synchronized(cursorLock) {
+            // Exit first: when the profile gives both the same button, it still leaves cursor mode.
+            cursorExitButton -> setCursorMode(false)
+            cursorClickButton -> synchronized(cursorLock) {
                 if (!isCursorTouching) {
                     isCursorTouching = true
                     moved = true
@@ -387,7 +394,6 @@ class GamepadEngine(
                     // faire un down aussitôt suivi d'un up (clic perdu).
                 }
             }
-            "BUTTON_B" -> setCursorMode(false)
             "DPAD_UP", "DPAD_RIGHT" -> { changeCursorSpeed(CursorSpeed.STEP); moved = true }
             "DPAD_DOWN", "DPAD_LEFT" -> { changeCursorSpeed(-CursorSpeed.STEP); moved = true }
         }
@@ -469,6 +475,12 @@ class GamepadEngine(
         exclusiveSetting = profile.settings.exclusiveController
         applyExclusiveInput()
         cursorSpeed = CursorSpeed.coerce(profile.settings.cursorSpeed)
+        cursorShortcut = CursorShortcut.buttons(profile.settings.cursorShortcut)
+        val click = CursorShortcut.clickButton(profile.settings.cursorClickButton)
+        // A new click button would never see the old one's release: lift a touch in progress.
+        if (click != cursorClickButton) cursorTouchUp()
+        cursorClickButton = click
+        cursorExitButton = CursorShortcut.exitButton(profile.settings.cursorExitButton)
         // Snapshots immuables et isolés du modèle : la boucle engine lit ces copies
         // @Volatile, jamais mutées in-place, donc aucune data race avec l'UI/l'éditeur.
         movementProcessor.config = profile.joystick.copy()

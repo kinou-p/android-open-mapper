@@ -1,5 +1,6 @@
 package com.kinou.gameassist.e2e.app
 
+import android.view.KeyEvent
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.espresso.Espresso
@@ -30,6 +32,7 @@ import com.kinou.gameassist.data.repository.ProfileRepository
 import com.kinou.gameassist.e2e.Profiles
 import com.kinou.gameassist.e2e.waitFor
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -122,5 +125,90 @@ class ProfileSettingsE2eTest {
         reopenEditor()
         clickSwitchOf(R.string.invert_y_title)
         waitFor("a second tap turns it back off, so it was shown on") { saved()?.camera?.invertY == false }
+    }
+
+    /** The [label] choice of the row just under [titleId] (the click and exit rows both have "R2"). */
+    private fun clickChoiceUnder(titleId: Int, label: String) {
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText(text(titleId)))
+        // positionInRoot, not boundsInRoot: the row may still be below the screen, where bounds are clipped
+        val titleY = rule.onNodeWithText(text(titleId)).fetchSemanticsNode().positionInRoot.y
+        val choices = rule.onAllNodesWithText(label)
+        val nodes = choices.fetchSemanticsNodes()
+        val below = nodes.indices.filter { nodes[it].positionInRoot.y > titleY }.minBy { nodes[it].positionInRoot.y }
+        choices[below].performScrollTo().performClick()
+    }
+
+    @Test
+    fun theCursorShortcutAndButtonsAreSaved() {
+        rule.onNodeWithText(text(R.string.tab_movement_title)).performClick()
+
+        clickChoiceUnder(R.string.cursor_shortcut_first, "L1")
+        clickChoiceUnder(R.string.cursor_shortcut_second, "R1")
+        waitFor("the shortcut to be L1 + R1") { saved()?.settings?.cursorShortcut == listOf("BUTTON_L1", "BUTTON_R1") }
+
+        rule.onNodeWithText(text(R.string.cursor_shortcut_title)).performScrollTo().performClick()
+        waitFor("the shortcut to be off") { saved()?.settings?.cursorShortcut == emptyList<String>() }
+
+        clickChoiceUnder(R.string.cursor_click_title, "R2")
+        waitFor("R2 to be the click") { saved()?.settings?.cursorClickButton == "BUTTON_R2" }
+
+        clickChoiceUnder(R.string.cursor_exit_title, "Y")
+        waitFor("Y to be the exit") { saved()?.settings?.cursorExitButton == "BUTTON_Y" }
+        assertEquals("the click is still R2", "BUTTON_R2", saved()?.settings?.cursorClickButton)
+    }
+
+    /** A button pressed on the controller, as Android sends it to the app. */
+    private fun pressOnController(keyCode: Int) {
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            rule.runOnUiThread { rule.activity.dispatchKeyEvent(KeyEvent(action, keyCode)) }
+            rule.waitForIdle()
+        }
+    }
+
+    /** Taps the "Press a button" of [title]: they are in the same order as [titles]. */
+    private fun learn(title: Int) {
+        val titles = listOf(R.string.cursor_shortcut_first, R.string.cursor_shortcut_second, R.string.cursor_click_title, R.string.cursor_exit_title)
+        rule.onAllNodesWithText(text(R.string.learn_button))[titles.indexOf(title)].performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.learn_button_waiting)).assertExists()
+    }
+
+    @Test
+    fun theCursorButtonsAreLearnedByPressingThem() {
+        rule.onNodeWithText(text(R.string.tab_movement_title)).performClick()
+
+        learn(R.string.cursor_shortcut_first)
+        pressOnController(KeyEvent.KEYCODE_BUTTON_SELECT)
+        waitFor("Select + R3") { saved()?.settings?.cursorShortcut == listOf("BUTTON_SELECT", "BUTTON_THUMBR") }
+
+        learn(R.string.cursor_shortcut_second)
+        pressOnController(KeyEvent.KEYCODE_BUTTON_Y)
+        waitFor("Select + Y") { saved()?.settings?.cursorShortcut == listOf("BUTTON_SELECT", "BUTTON_Y") }
+
+        // B leaves the cursor: taking it for the click moves the exit to the old click button
+        learn(R.string.cursor_click_title)
+        pressOnController(KeyEvent.KEYCODE_BUTTON_B)
+        waitFor("B to click and A to exit") {
+            saved()?.settings?.let { it.cursorClickButton == "BUTTON_B" && it.cursorExitButton == "BUTTON_A" } == true
+        }
+
+        // Nothing is waiting any more: a press changes nothing
+        rule.onNodeWithText(text(R.string.learn_button_waiting)).assertDoesNotExist()
+        pressOnController(KeyEvent.KEYCODE_BUTTON_X)
+        rule.waitForIdle()
+        assertEquals("BUTTON_B", saved()?.settings?.cursorClickButton)
+    }
+
+    @Test
+    fun aButtonTheCursorCannotUseIsRefusedAndTheNextOneIsTaken() {
+        rule.onNodeWithText(text(R.string.tab_movement_title)).performClick()
+
+        learn(R.string.cursor_exit_title)
+        pressOnController(KeyEvent.KEYCODE_DPAD_UP)
+        rule.waitForIdle()
+        rule.onNodeWithText(text(R.string.learn_button_refused)).assertExists()
+        assertEquals("not changed", "BUTTON_B", saved()?.settings?.cursorExitButton)
+
+        pressOnController(KeyEvent.KEYCODE_BUTTON_X)
+        waitFor("X to be the exit") { saved()?.settings?.cursorExitButton == "BUTTON_X" }
     }
 }

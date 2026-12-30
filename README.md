@@ -101,7 +101,7 @@ OpenMapper requires **Shizuku** to inject touch events into games with high-spee
   - **In-Game Floating HUD Editor**: Retractable side-drawer to drag, scale, and test button mappings live without leaving your match — press a physical button in the editor to learn it.
   - **Floating Quick-Menu Bubble**: Optional draggable bubble that opens the quick menu without the edge handle, handy with gesture navigation.
   - **Two-Button Combos**: Bind a HUD action to a chord such as `R1+X` right from the editor — more on-screen actions than the controller has buttons.
-  - **Virtual Cursor Mode (`L3+R3`)**: Drive an on-screen pointer with either stick and tap with `A` to use menus, shops and dialogs without placing a HUD button on every item. Speed is adjustable in game with the D-pad or from the profile editor (0.25x – 5x) and saved per profile.
+  - **Virtual Cursor Mode (`L3+R3`)**: Drive an on-screen pointer with either stick and tap with `A` (`B` leaves) to use menus, shops and dialogs without placing a HUD button on every item. These are the defaults: each profile can pick any two buttons for the shortcut (or turn it off) and other click and exit buttons. Speed is adjustable in game with the D-pad or from the profile editor (0.25x – 5x) and saved per profile.
   - **Special Button Roles**: One-tap assignment for *Primary Fire*, *Reload Magazine*, and *ADS Scope* with dedicated sensitivities.
   - **Multi-Profile Management**: Create, duplicate, rename, backup, and export custom mappings for any game.
   - **Per-Profile Game Package**: Tag a profile with a game's package from a built-in app picker, so it is obvious which mapping belongs to which game.
